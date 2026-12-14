@@ -64,6 +64,7 @@ form.addEventListener("submit", (event) => {
     category: data.get("category"),
     priority: data.get("priority"),
     due: data.get("due"),
+    notes: data.get("notes").trim(),
     done: false,
     created: Date.now(),
   });
@@ -93,6 +94,25 @@ groups.addEventListener("click", (event) => {
 });
 
 document.querySelector("#reload").addEventListener("click", () => location.reload());
+
+// Adds tasks from a JSON file; tasks whose id is already saved are skipped.
+document.querySelector("#import-file").addEventListener("change", async (event) => {
+  const help = document.querySelector("#import-help");
+  try {
+    const incoming = JSON.parse(await event.target.files[0].text());
+    const known = new Set(tasks.map((t) => t.id));
+    const added = incoming.filter((t) => t.id && t.title && !known.has(t.id));
+    tasks.push(...added);
+    saveTasks(tasks);
+    render();
+    help.classList.remove("is-error");
+    help.textContent = `Imported ${added.length} tasks. Skipped ${incoming.length - added.length}.`;
+  } catch {
+    help.classList.add("is-error");
+    help.textContent = "This file could not be read as a task list.";
+  }
+  event.target.value = "";
+});
 
 function taskOf(element) {
   const id = element.closest(".task").dataset.id;
@@ -132,8 +152,13 @@ function taskRow(task) {
   row.querySelector(".task").classList.toggle("done", task.done);
   row.querySelector("input").checked = task.done;
   row.querySelector(".title").textContent = task.title;
-  row.querySelector(".priority").textContent = task.priority;
+  // Medium is the default, so it is not repeated on every row.
+  const priority = task.priority === "medium" ? "" : task.priority;
+  row.querySelector(".priority").textContent = priority;
   row.querySelector(".due").textContent = task.due;
+  row.querySelector(".meta").hidden = !priority && !task.due;
+  row.querySelector(".notes").textContent = task.notes || "";
+  row.querySelector(".notes").hidden = !task.notes;
   return row;
 }
 

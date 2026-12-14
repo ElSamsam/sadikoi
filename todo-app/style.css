@@ -22,7 +22,7 @@ label { font-weight: 500; font-size: var(--text-sm); color: var(--color-muted); 
 .help { min-height: 1.4em; margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
 .help.is-error { color: var(--color-error); }
 
-input:not([type="checkbox"]), select {
+input:not([type="checkbox"]), select, textarea {
   width: 100%; min-height: 44px; padding: 0 var(--space-sm);
   border: 1px solid var(--color-muted); border-radius: var(--radius-pill);
   background: var(--color-paper); color: var(--color-ink);
@@ -30,8 +30,10 @@ input:not([type="checkbox"]), select {
   transition: background-color var(--dur-micro) var(--ease-out);
 }
 input[type="date"] { font-family: var(--font-outlier); }
-@media (hover: hover) { input:not([type="checkbox"]):hover, select:hover { background: var(--color-paper-2); } }
-input:not([type="checkbox"]):focus-visible, select:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-2); }
+textarea { padding-block: var(--space-xs); resize: vertical; }
+input[type="file"] { padding-block: var(--space-xs); }
+@media (hover: hover) { input:not([type="checkbox"]):hover, select:hover, textarea:hover { background: var(--color-paper-2); } }
+input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink-2); }
 input[aria-invalid="true"] { border-color: var(--color-error); }
 
 .btn {
@@ -58,7 +60,7 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
 
 .tasks { margin: 0; padding: 0; list-style: none; }
 .task {
-  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "check delete" "meta delete";
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "check delete" "meta delete" "notes delete";
   align-items: center; column-gap: var(--space-sm); padding-block: var(--space-2xs);
   border-bottom: var(--rule-hair) solid var(--color-rule);
 }
@@ -66,5 +68,9 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
 .check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--color-accent); }
 .meta { grid-area: meta; display: flex; gap: var(--space-md); padding: 0 0 var(--space-2xs) 36px; font-size: var(--text-sm); color: var(--color-muted); text-transform: capitalize; }
 .meta .due { font-family: var(--font-outlier); text-transform: none; font-variant-numeric: tabular-nums; }
+.notes { grid-area: notes; padding: 0 0 var(--space-xs) 36px; font-size: var(--text-sm); color: var(--color-ink-2); white-space: pre-line; }
 .delete { grid-area: delete; }
+
+.import { margin-top: var(--space-xl); padding-top: var(--space-sm); border-top: var(--rule-bar) solid var(--color-rule-2); }
+.import summary { min-height: 44px; display: flex; align-items: center; font-family: var(--font-display); font-weight: 500; cursor: pointer; }
 .task.done .title { text-decoration: line-through; color: var(--color-muted); }
