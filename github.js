@@ -28,8 +28,10 @@ export async function readFile(settings, token) {
   return { sha: file.sha, text: atob(file.content.replace(/\n/g, "")) };
 }
 
-// The text must be plain ASCII, which the encrypted file is.
+// The text must be plain ASCII, which the encrypted file is. Returns the new file's sha.
 export async function writeFile(settings, token, text, sha) {
   const body = JSON.stringify({ message: "Backup", content: btoa(text), sha });
-  check(await request(settings, token, { method: "PUT", body }));
+  const response = await request(settings, token, { method: "PUT", body });
+  check(response);
+  return (await response.json()).content.sha;
 }

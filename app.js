@@ -13,6 +13,12 @@ const categoryHelp = document.querySelector("#category-help");
 const emptyState = document.querySelector("#empty");
 const errorState = document.querySelector("#error");
 const groups = document.querySelector("#groups");
+const formTitle = document.querySelector("#add-title");
+const submitButton = document.querySelector("#submit");
+const cancelEdit = document.querySelector("#cancel-edit");
+
+// Id of the task loaded into the form, or null when adding.
+let editingId = null;
 
 let tasks;
 try {
@@ -59,24 +65,51 @@ form.addEventListener("submit", (event) => {
     return;
   }
   const data = new FormData(form);
-  tasks.push({
-    id: crypto.randomUUID(),
+  const fields = {
     title,
     category: data.get("category"),
     priority: data.get("priority"),
     due: data.get("due"),
     notes: data.get("notes").trim(),
-    done: false,
-    created: Date.now(),
-  });
+  };
+  // The edited task may be gone if a restore replaced the list; it is then added as new.
+  const task = editingId && tasks.find((t) => t.id === editingId);
+  if (task) Object.assign(task, fields);
+  else tasks.push({ id: crypto.randomUUID(), ...fields, done: false, created: Date.now() });
   saveTasks(tasks);
-  form.reset();
-  categorySelect.value = fallback;
-  categoryChosenByUser = false;
-  categoryHelp.textContent = "";
+  resetForm();
   render();
   titleInput.focus();
 });
+
+cancelEdit.addEventListener("click", resetForm);
+
+function startEdit(task) {
+  resetForm();
+  editingId = task.id;
+  titleInput.value = task.title;
+  categorySelect.value = task.category;
+  form.elements.priority.value = task.priority;
+  form.elements.due.value = task.due || "";
+  form.elements.notes.value = task.notes || "";
+  categoryChosenByUser = true;
+  formTitle.textContent = "Edit task";
+  submitButton.textContent = "Save changes";
+  cancelEdit.hidden = false;
+  form.scrollIntoView({ behavior: "smooth" });
+  titleInput.focus({ preventScroll: true });
+}
+
+function resetForm() {
+  form.reset();
+  editingId = null;
+  categorySelect.value = fallback;
+  categoryChosenByUser = false;
+  categoryHelp.textContent = "";
+  formTitle.textContent = "Add a task";
+  submitButton.textContent = "Add task";
+  cancelEdit.hidden = true;
+}
 
 groups.addEventListener("change", (event) => {
   const task = taskOf(event.target);
@@ -86,9 +119,11 @@ groups.addEventListener("change", (event) => {
 });
 
 groups.addEventListener("click", (event) => {
+  if (event.target.matches(".edit")) return startEdit(taskOf(event.target));
   if (!event.target.matches(".delete")) return;
   const task = taskOf(event.target);
   if (!confirm(`Delete "${task.title}"?`)) return;
+  if (task.id === editingId) resetForm();
   tasks = tasks.filter((t) => t !== task);
   saveTasks(tasks);
   render();

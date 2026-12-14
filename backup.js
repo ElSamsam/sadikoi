@@ -1,5 +1,6 @@
 import { encrypt, decrypt } from "./crypto.js";
 import { readFile, writeFile } from "./github.js";
+import { hasUnsyncedChanges, markSynced } from "./storage.js";
 
 const settingsKey = "todo.github";
 
@@ -20,6 +21,12 @@ function say(message, isError = false) {
 
 function loadSettings() {
   return JSON.parse(localStorage.getItem(settingsKey) ?? "{}");
+}
+
+// Remembers which GitHub version this device matches, so Sync can tell when another device wrote a newer one.
+function saveSyncedSha(sha) {
+  localStorage.setItem(settingsKey, JSON.stringify({ ...loadSettings(), sha }));
+  markSynced();
 }
 
 function showSettings() {
@@ -61,7 +68,8 @@ export function setupBackup(getTasks, replaceTasks) {
     return JSON.stringify({ version: 1, saved: new Date().toISOString(), tasks });
   }
 
-  async function restoreFrom(blob) {
+  // Returns true if the tasks were replaced. ask=false skips the confirmation.
+  async function restoreFrom(blob, ask = true) {
     const passphrase = passphraseFor(false);
     let text;
     try {
@@ -72,12 +80,13 @@ export function setupBackup(getTasks, replaceTasks) {
     const backup = JSON.parse(text);
     if (!Array.isArray(backup.tasks)) throw new Error("This backup holds no task list.");
     const current = getTasks() ?? [];
-    if (!confirm(`Replace the ${current.length} tasks on this phone with the ${backup.tasks.length} tasks in the backup?`)) {
+    if (ask && !confirm(`Replace the ${current.length} tasks on this device with the ${backup.tasks.length} tasks in the backup? Changes here that were not backed up will be lost.`)) {
       say("Restore cancelled.");
-      return;
+      return false;
     }
     replaceTasks(backup.tasks);
     say(`Restored ${backup.tasks.length} tasks.`);
+    return true;
   }
 
   async function githubAccess() {
@@ -128,15 +137,34 @@ export function setupBackup(getTasks, replaceTasks) {
     const { settings, token } = await githubAccess();
     const blob = await encrypt(snapshot(), passphrase);
     const existing = await readFile(settings, token);
-    await writeFile(settings, token, blob, existing?.sha);
+    if (existing && existing.sha !== settings.sha
+      && !confirm("The GitHub backup was written by another device since this one last synced. Overwrite it with the tasks on this device?")) {
+      say("Backup cancelled. Press Sync first to get the newer tasks.");
+      return;
+    }
+    saveSyncedSha(await writeFile(settings, token, blob, existing?.sha));
     say("Backup sent to GitHub.");
+  }));
+
+  // Replaces local tasks only when GitHub holds a version this device has not seen.
+  document.querySelector("#sync-github").addEventListener("click", () => run(async () => {
+    const { settings, token } = await githubAccess();
+    const file = await readFile(settings, token);
+    if (file === null) throw new Error("No backup on GitHub yet. Press Back up to GitHub on the device that has your tasks.");
+    if (file.sha === settings.sha) {
+      say(hasUnsyncedChanges() ? "GitHub has nothing newer. This device has changes to back up." : "Already up to date.");
+      return;
+    }
+    // Never synced, or local changes not backed up: ask before replacing.
+    const ask = !settings.sha || hasUnsyncedChanges();
+    if (await restoreFrom(file.text, ask)) saveSyncedSha(file.sha);
   }));
 
   document.querySelector("#pull-github").addEventListener("click", () => run(async () => {
     const { settings, token } = await githubAccess();
     const file = await readFile(settings, token);
     if (file === null) throw new Error("No backup found in that repository at that path.");
-    await restoreFrom(file.text);
+    if (await restoreFrom(file.text)) saveSyncedSha(file.sha);
   }));
 
   showSettings();

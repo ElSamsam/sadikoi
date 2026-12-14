@@ -69,7 +69,7 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
 .meta { grid-area: meta; display: flex; gap: var(--space-md); padding: 0 0 var(--space-2xs) 36px; font-size: var(--text-sm); color: var(--color-muted); text-transform: capitalize; }
 .meta .due { font-family: var(--font-outlier); text-transform: none; font-variant-numeric: tabular-nums; }
 .notes { grid-area: notes; padding: 0 0 var(--space-xs) 36px; font-size: var(--text-sm); color: var(--color-ink-2); white-space: pre-line; }
-.delete { grid-area: delete; }
+.row-actions { grid-area: delete; display: flex; }
 
 .drawer { margin-top: var(--space-xl); padding-top: var(--space-sm); border-top: var(--rule-bar) solid var(--color-rule-2); }
 .drawer + .drawer { margin-top: var(--space-md); }
