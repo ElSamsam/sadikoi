@@ -2,23 +2,29 @@ import { categories, fallback, suggest } from "./categories.js";
 import { loadTasks, saveTasks } from "./storage.js";
 import { setupBackup } from "./backup.js";
 
+// Urgent is not a stored category: it gathers every high-importance task.
+const urgent = "Urgent";
 const categoryNames = [...Object.keys(categories), fallback];
+const rank = { high: 0, medium: 1, low: 2 };
 
+const dialog = document.querySelector("#task-dialog");
 const form = document.querySelector("#add-form");
-const fields = document.querySelector("#add-fields");
 const titleInput = document.querySelector("#title");
 const titleHelp = document.querySelector("#title-help");
 const categorySelect = document.querySelector("#category");
 const categoryHelp = document.querySelector("#category-help");
-const emptyState = document.querySelector("#empty");
-const errorState = document.querySelector("#error");
-const groups = document.querySelector("#groups");
 const formTitle = document.querySelector("#add-title");
 const submitButton = document.querySelector("#submit");
-const cancelEdit = document.querySelector("#cancel-edit");
-
-// Id of the task loaded into the form, or null when adding.
-let editingId = null;
+const newTaskButton = document.querySelector("#new-task");
+const emptyState = document.querySelector("#empty");
+const errorState = document.querySelector("#error");
+const tiles = document.querySelector("#tiles");
+const chips = document.querySelector("#chips");
+const listSection = document.querySelector("#list");
+const listName = document.querySelector("#list-name");
+const listCount = document.querySelector("#list-count");
+const listEmpty = document.querySelector("#list-empty");
+const taskList = document.querySelector("#tasks");
 
 let tasks;
 try {
@@ -27,11 +33,15 @@ try {
   tasks = null;
 }
 
+// Name of the open list, or null on the dashboard and Sync screens.
+let current = null;
+// Id of the task loaded into the form, or null when adding.
+let editingId = null;
 // Once the user picks a category, typing no longer changes it.
 let categoryChosenByUser = false;
 
 document.querySelector("#today").textContent = new Date().toLocaleDateString("en-GB", {
-  weekday: "short", day: "numeric", month: "short", year: "numeric",
+  weekday: "long", day: "numeric", month: "long",
 });
 
 for (const name of categoryNames) categorySelect.add(new Option(name, name));
@@ -77,15 +87,19 @@ form.addEventListener("submit", (event) => {
   if (task) Object.assign(task, fields);
   else tasks.push({ id: crypto.randomUUID(), ...fields, done: false, created: Date.now() });
   saveTasks(tasks);
-  resetForm();
+  dialog.close();
   render();
-  titleInput.focus();
 });
 
-cancelEdit.addEventListener("click", resetForm);
+newTaskButton.addEventListener("click", () => {
+  dialog.showModal();
+  titleInput.focus();
+});
+document.querySelector("#cancel-edit").addEventListener("click", () => dialog.close());
+// Covers Cancel, Add, and the phone's back gesture.
+dialog.addEventListener("close", resetForm);
 
 function startEdit(task) {
-  resetForm();
   editingId = task.id;
   titleInput.value = task.title;
   categorySelect.value = task.category;
@@ -95,9 +109,8 @@ function startEdit(task) {
   categoryChosenByUser = true;
   formTitle.textContent = "Edit task";
   submitButton.textContent = "Save changes";
-  cancelEdit.hidden = false;
-  form.scrollIntoView({ behavior: "smooth" });
-  titleInput.focus({ preventScroll: true });
+  dialog.showModal();
+  titleInput.focus();
 }
 
 function resetForm() {
@@ -106,24 +119,24 @@ function resetForm() {
   categorySelect.value = fallback;
   categoryChosenByUser = false;
   categoryHelp.textContent = "";
-  formTitle.textContent = "Add a task";
+  titleHelp.textContent = "";
+  titleInput.removeAttribute("aria-invalid");
+  formTitle.textContent = "New task";
   submitButton.textContent = "Add task";
-  cancelEdit.hidden = true;
 }
 
-groups.addEventListener("change", (event) => {
+taskList.addEventListener("change", (event) => {
   const task = taskOf(event.target);
   task.done = event.target.checked;
   saveTasks(tasks);
   render();
 });
 
-groups.addEventListener("click", (event) => {
+taskList.addEventListener("click", (event) => {
   if (event.target.matches(".edit")) return startEdit(taskOf(event.target));
   if (!event.target.matches(".delete")) return;
   const task = taskOf(event.target);
   if (!confirm(`Delete "${task.title}"?`)) return;
-  if (task.id === editingId) resetForm();
   tasks = tasks.filter((t) => t !== task);
   saveTasks(tasks);
   render();
@@ -150,55 +163,100 @@ document.querySelector("#import-file").addEventListener("change", async (event) 
   event.target.value = "";
 });
 
+// The address holds the screen (#, #list=Work, #sync), so the phone's back gesture works.
+function route() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  current = hash.startsWith("list=") ? hash.slice(5) : null;
+  const screen = current ? "list" : hash === "sync" ? "sync" : "home";
+  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== screen;
+  render();
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", route);
+
 function taskOf(element) {
   const id = element.closest(".task").dataset.id;
   return tasks.find((t) => t.id === id);
 }
 
-// Open tasks first, then by due date (no date last), then oldest first.
+function tasksIn(name) {
+  return tasks.filter((t) => (name === urgent ? t.priority === "high" : t.category === name)).sort(byOrder);
+}
+
+// Open tasks first, then high to low importance, then by due date (no date last), then oldest first.
 function byOrder(a, b) {
   return a.done - b.done
+    || rank[a.priority] - rank[b.priority]
     || (a.due || "9999").localeCompare(b.due || "9999")
     || a.created - b.created;
 }
 
+function openCount(list) {
+  return list.filter((t) => !t.done).length;
+}
+
 function render() {
   const failed = tasks === null;
-  fields.disabled = failed;
   errorState.hidden = !failed;
-  emptyState.hidden = failed || tasks.length > 0;
-  groups.replaceChildren();
+  newTaskButton.disabled = failed;
   if (failed) return;
+  emptyState.hidden = tasks.length > 0;
 
-  for (const name of categoryNames) {
-    const inGroup = tasks.filter((t) => t.category === name).sort(byOrder);
-    if (inGroup.length === 0) continue;
-    const group = document.querySelector("#group-template").content.cloneNode(true);
-    group.querySelector(".name").textContent = name;
-    group.querySelector(".count").textContent = inGroup.length;
-    const list = group.querySelector(".tasks");
-    for (const task of inGroup) list.append(taskRow(task));
-    groups.append(group);
-  }
+  const shown = [urgent, ...categoryNames.filter((name) => tasks.some((t) => t.category === name))];
+  tiles.replaceChildren(...shown.map(tile));
+  chips.replaceChildren(...shown.map(chip));
+  if (current) renderList();
+}
+
+function tile(name) {
+  const link = document.querySelector("#tile-template").content.firstElementChild.cloneNode(true);
+  link.href = `#list=${encodeURIComponent(name)}`;
+  link.dataset.cat = name;
+  link.querySelector(".count").textContent = openCount(tasksIn(name));
+  link.querySelector(".name").textContent = name;
+  return link;
+}
+
+function chip(name) {
+  const link = document.createElement("a");
+  link.className = "chip";
+  link.href = `#list=${encodeURIComponent(name)}`;
+  link.dataset.cat = name;
+  link.textContent = name;
+  if (name === current) link.setAttribute("aria-current", "page");
+  return link;
+}
+
+function renderList() {
+  const inList = tasksIn(current);
+  listSection.dataset.cat = current;
+  listName.textContent = current;
+  listCount.textContent = `${openCount(inList)} open`;
+  listEmpty.hidden = inList.length > 0;
+  taskList.replaceChildren(...inList.map(taskRow));
+  chips.querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
 function taskRow(task) {
-  const row = document.querySelector("#task-template").content.cloneNode(true);
-  row.querySelector(".task").dataset.id = task.id;
-  row.querySelector(".task").classList.toggle("done", task.done);
+  const row = document.querySelector("#task-template").content.firstElementChild.cloneNode(true);
+  row.dataset.id = task.id;
+  row.classList.toggle("done", task.done);
+  row.classList.toggle("high", task.priority === "high");
   row.querySelector("input").checked = task.done;
   row.querySelector(".title").textContent = task.title;
-  // Medium is the default, so it is not repeated on every row.
-  const priority = task.priority === "medium" ? "" : task.priority;
-  row.querySelector(".priority").textContent = priority;
+  const dot = row.querySelector(".dot");
+  dot.classList.add(task.priority);
+  dot.setAttribute("aria-label", `${task.priority} importance`);
+  // Urgent mixes lists, so each row says where it comes from.
+  row.querySelector(".from").textContent = current === urgent ? task.category : "";
   row.querySelector(".due").textContent = task.due;
-  row.querySelector(".meta").hidden = !priority && !task.due;
+  row.querySelector(".meta").hidden = current !== urgent && !task.due;
   row.querySelector(".notes").textContent = task.notes || "";
   row.querySelector(".notes").hidden = !task.notes;
   return row;
 }
 
-render();
+route();
 
 setupBackup(() => tasks, (restored) => {
   tasks = restored;
