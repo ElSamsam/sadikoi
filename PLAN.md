@@ -1,4 +1,4 @@
-# Todo App: Plan v8
+# Todo App: Plan v9
 
 ## Target
 - Device: Samsung A54 (Android)
@@ -12,8 +12,9 @@
 3. Kotlin rewrite later, once the main features are settled.
 
 ## Design
-- Tool: Hallmark (Nutlope), app-screen scope.
-- Theme: Almanac. Slate paper, ink text, one magenta accent, square corners, rules instead of shadows.
+- Theme: Night ink. Near-black ground, one pastel colour per list (set in style.css), rounded tiles.
+- Chosen from three directions on a design canvas (Pastel tiles, Night ink, Almanac ledger); kept Pastel tiles' top nav.
+- Importance: a 10px dot, green (low), orange (medium), red (high); high titles in bold.
 - Fonts: system fonts only. No font is loaded from the network.
 - Controls: 44px touch targets.
 - States per list: empty, error, full.
@@ -21,6 +22,7 @@
 ## Files (flat, one role each)
 - index.html: page and templates
 - app.js: screen behaviour
+- reorder.js: tap, hold and drag to reorder dashboard tiles
 - categories.js: categories, keywords, suggestion
 - storage.js: load and save tasks
 - crypto.js: passphrase encryption (PBKDF2-SHA256, AES-256-GCM)
@@ -30,8 +32,10 @@
 - sw.js, manifest.webmanifest, icon files: install and offline
 
 ## Task fields
-Title, category, due date, priority, notes, done.
-Priority: low, medium, high.
+Title, category, due date, priority, notes, done, urgent, kind.
+Priority (shown as importance): low, medium, high.
+Urgent: true or false, set with the Urgent button; independent of priority.
+Kind (Watch only): book, film or series.
 
 ## Categories and starter keywords
 - Work: meeting, réunion, report, rapport, client, boss, patron, project, projet, presentation, présentation, email, courriel
@@ -47,7 +51,8 @@ Priority: low, medium, high.
 - Food: recipe, recette, salade, salad, cook, cuisiner, dinner, dîner, repas, meal, chicken, poulet
 - Outings: restaurant, resto, cinéma, cinema, patinoire, concert, bar, sortie, soirée, party
 - Ideas: idea, idée, someday, brainstorm
-- Watch: film, movie, série, serie, watch, regarder, épisode, episode, saison, season
+- Watch: film, movie, série, serie, watch, regarder, épisode, episode, saison, season, book, livre, roman, novel
+- Urgent: not a stored category. It lists every task marked urgent, which also stays in its own list. Always the first tile.
 - Inbox: entries that match no keyword.
 
 Categories and keywords are editable inside the app (not built yet).
@@ -91,22 +96,26 @@ Categories and keywords are editable inside the app (not built yet).
 - A backup is a snapshot: restore replaces local tasks.
 - Backup reminder banner (not built).
 
-## Screens (draft)
-Bottom navigation with 4 tabs and an add button.
-1. Today: today's tasks grouped by category, suggested tasks, rolled-over tasks.
-2. Week: 7-day grid, drag between days, weekly review, routines.
-3. All tasks: list filtered by category, priority or done.
-4. Settings: categories and keywords, reminders, backup (export, import, GitHub push).
-- Add task: title field first; the suggested category appears below it; due date, priority, reminder and notes follow.
+## Screens (built)
+Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has its own address (#, #list=Work, #sync), so the back gesture works.
+1. Dashboard: Urgent tile first and full width, then one tile per list with tasks, showing the open count. Tap and hold a tile to drag it elsewhere; the order is kept on this device only. [+] at bottom right opens New task.
+2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Books / Films / Series filters.
+3. Sync: passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
+- New task / Edit: task, category (suggested), Type (Watch only), Urgent, importance; due date and notes folded.
+- Later: Today (Yesterday / Today / Tomorrow), Week, category and keyword editing, reminders.
 
 ## Build log
 - Slice 1 (built): one screen with the add-task form, category suggestion, and the task list grouped by category with done and delete. Installable as a PWA, works offline.
 - Slice 1.5 (built): notes field, new categories (Music Practice, Health, Food, Outings, Ideas, Watch, Learning), JSON file import. ColorNote lists were sorted by hand into a separate import file kept off the repo.
 - Slice 1.6 (built): encrypted file export and restore, GitHub backup and restore, content security policy.
+- Slice 1.7 (built): edit task; Sync from GitHub, which replaces local tasks only when GitHub holds a newer version and asks first if this device has unsaved changes; Back up warns before overwriting another device's backup.
+- Slice 1.8 (built): Night ink redesign with dashboard tiles, top nav, Urgent list, importance dots and New task dialog.
+- Slice 1.9 (built): Watch type and filters; Urgent button separate from importance; tap, hold and drag to reorder tiles.
 
 ## Open items
-- Slice 2: edit task (needed to move a task to another category), Today screen with Yesterday / Today / Tomorrow, tab navigation.
-- Collapsible category groups (the Watch group has 46 rows).
+- Slice 2: Today screen with Yesterday / Today / Tomorrow.
+- Set a type on the 46 imported Watch items.
+- Tile order is not part of the backup, so each device keeps its own.
 - Backup reminder banner.
 - Merging two devices' changes (needs an edit date on each task).
 - Capacitor setup steps.
