@@ -1,11 +1,10 @@
-import { categories, fallback, suggest } from "./categories.js";
-import { loadTasks, saveTasks, loadOrder, saveOrder } from "./storage.js";
+import { categories, customColours, fallback, suggest } from "./categories.js";
+import { loadTasks, saveTasks, loadOrder, saveOrder, loadCategories, saveCategories } from "./storage.js";
 import { setupBackup } from "./backup.js";
 import { setupReorder } from "./reorder.js";
 
 // Urgent is not a stored category: it gathers every task marked urgent, whatever its own list.
 const urgent = "Urgent";
-const categoryNames = [...Object.keys(categories), fallback];
 const rank = { high: 0, medium: 1, low: 2 };
 // Only Watch tasks carry a type.
 const watch = "Watch";
@@ -19,7 +18,8 @@ const categorySelect = document.querySelector("#category");
 const categoryHelp = document.querySelector("#category-help");
 const formTitle = document.querySelector("#add-title");
 const submitButton = document.querySelector("#submit");
-const newTaskButton = document.querySelector("#new-task");
+const addButton = document.querySelector("#add-button");
+const addMenu = document.querySelector("#add-menu");
 const emptyState = document.querySelector("#empty");
 const errorState = document.querySelector("#error");
 const tiles = document.querySelector("#tiles");
@@ -52,8 +52,22 @@ document.querySelector("#today").textContent = new Date().toLocaleDateString("en
   weekday: "long", day: "numeric", month: "long",
 });
 
-for (const name of categoryNames) categorySelect.add(new Option(name, name));
-categorySelect.value = fallback;
+// Deploy time of the running version: GitHub Pages stamps every file with it.
+document.querySelector("#last-update").textContent = new Date(document.lastModified)
+  .toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })
+  .replace(",", "");
+
+// Built-in lists, then the user's own, then any list a restored task names that this device does not know.
+function categoryNames() {
+  const names = [...Object.keys(categories), fallback, ...loadCategories().map((c) => c.name), ...(tasks ?? []).map((t) => t.category)];
+  return [...new Set(names)].filter(Boolean);
+}
+
+function fillCategorySelect() {
+  categorySelect.replaceChildren(...categoryNames().map((name) => new Option(name, name)));
+  categorySelect.value = fallback;
+}
+fillCategorySelect();
 
 titleInput.addEventListener("input", () => {
   titleInput.removeAttribute("aria-invalid");
@@ -107,7 +121,9 @@ form.addEventListener("submit", (event) => {
   render();
 });
 
-newTaskButton.addEventListener("click", () => {
+document.querySelector("#new-task").addEventListener("click", () => {
+  addMenu.hidePopover();
+  fillCategorySelect();
   dialog.showModal();
   titleInput.focus();
 });
@@ -116,6 +132,7 @@ document.querySelector("#cancel-edit").addEventListener("click", () => dialog.cl
 dialog.addEventListener("close", resetForm);
 
 function startEdit(task) {
+  fillCategorySelect();
   editingId = task.id;
   titleInput.value = task.title;
   categorySelect.value = task.category;
@@ -189,6 +206,43 @@ document.querySelector("#import-file").addEventListener("change", async (event) 
   event.target.value = "";
 });
 
+const categoryDialog = document.querySelector("#category-dialog");
+const categoryForm = document.querySelector("#category-form");
+const categoryName = document.querySelector("#category-name");
+const categoryNameHelp = document.querySelector("#category-name-help");
+
+document.querySelector("#swatches").append(...customColours.map((colour, index) => {
+  const label = document.createElement("label");
+  label.className = "swatch";
+  label.style.setProperty("--cat-bg", colour.bg);
+  label.innerHTML = `<input type="radio" name="colour" value="${index}" aria-label="${colour.name}">`;
+  return label;
+}));
+
+document.querySelector("#new-category").addEventListener("click", () => {
+  addMenu.hidePopover();
+  categoryForm.reset();
+  categoryForm.elements.colour[0].checked = true;
+  categoryNameHelp.textContent = "";
+  categoryDialog.showModal();
+  categoryName.focus();
+});
+document.querySelector("#cancel-category").addEventListener("click", () => categoryDialog.close());
+
+categoryForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = categoryName.value.trim();
+  const taken = [urgent, ...categoryNames()].some((n) => n.toLowerCase() === name.toLowerCase());
+  const problem = name === "" ? "Enter a name for the category." : taken ? "A category with this name already exists." : "";
+  categoryNameHelp.textContent = problem;
+  categoryNameHelp.classList.toggle("is-error", Boolean(problem));
+  if (problem) return categoryName.focus();
+  const { bg, ink } = customColours[categoryForm.elements.colour.value];
+  saveCategories([...loadCategories(), { name, bg, ink }]);
+  categoryDialog.close();
+  render();
+});
+
 // The address holds the screen (#, #list=Work, #sync), so the phone's back gesture works.
 function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
@@ -226,11 +280,14 @@ function openCount(list) {
 function render() {
   const failed = tasks === null;
   errorState.hidden = !failed;
-  newTaskButton.disabled = failed;
+  addButton.disabled = failed;
   if (failed) return;
   emptyState.hidden = tasks.length > 0;
 
-  const shown = [urgent, ...byTileOrder(categoryNames.filter((name) => tasks.some((t) => t.category === name)))];
+  // Lists show once they have a task; ones the user added show from the start.
+  const added = loadCategories().map((c) => c.name);
+  const used = categoryNames().filter((name) => added.includes(name) || tasks.some((t) => t.category === name));
+  const shown = [urgent, ...byTileOrder(used)];
   tiles.replaceChildren(...shown.map(tile));
   chips.replaceChildren(...shown.map(chip));
   if (current) renderList();
@@ -239,7 +296,8 @@ function render() {
 // The user's own order first; categories never moved keep their place after those.
 function byTileOrder(names) {
   const order = loadOrder();
-  const position = (name) => (order.includes(name) ? order.indexOf(name) : order.length + categoryNames.indexOf(name));
+  const all = categoryNames();
+  const position = (name) => (order.includes(name) ? order.indexOf(name) : order.length + all.indexOf(name));
   return names.sort((a, b) => position(a) - position(b));
 }
 
@@ -253,18 +311,26 @@ setupReorder(tiles, `.tile:not([data-cat="${urgent}"])`, (moved) => {
 function tile(name) {
   const link = document.querySelector("#tile-template").content.firstElementChild.cloneNode(true);
   link.href = `#list=${encodeURIComponent(name)}`;
-  link.dataset.cat = name;
+  paint(link, name);
   link.draggable = false;
   link.querySelector(".count").textContent = openCount(tasksIn(name));
   link.querySelector(".name").textContent = name;
   return link;
 }
 
+// Built-in lists take their colours from style.css; added ones carry their own.
+function paint(element, name) {
+  const custom = loadCategories().find((c) => c.name === name);
+  element.dataset.cat = name;
+  element.style.setProperty("--cat-bg", custom?.bg ?? "");
+  element.style.setProperty("--cat-ink", custom?.ink ?? "");
+}
+
 function chip(name) {
   const link = document.createElement("a");
   link.className = "chip";
   link.href = `#list=${encodeURIComponent(name)}`;
-  link.dataset.cat = name;
+  paint(link, name);
   link.textContent = name;
   if (name === current) link.setAttribute("aria-current", "page");
   return link;
@@ -273,7 +339,7 @@ function chip(name) {
 function renderList() {
   const isWatch = current === watch;
   const inList = tasksIn(current).filter((t) => !isWatch || !kindFilter || t.kind === kindFilter);
-  listSection.dataset.cat = current;
+  paint(listSection, current);
   listName.textContent = current;
   listCount.textContent = `${openCount(inList)} open`;
   filters.hidden = !isWatch;

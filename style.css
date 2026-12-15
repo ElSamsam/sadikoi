@@ -27,7 +27,7 @@ h1 { margin: var(--space-2xs) 0 18px; font-size: 30px; line-height: 1.1; }
 .chip[aria-current="page"] { background: var(--cat-bg); border-color: var(--cat-bg); color: var(--cat-ink); }
 .chip[aria-current="page"]::before { background: var(--cat-ink); }
 
-.view { max-width: 40rem; margin-inline: auto; padding: 22px 16px 120px; }
+.view { max-width: 40rem; margin-inline: auto; padding: 22px 16px 96px; }
 .today { font-size: var(--text-sm); color: var(--color-muted); }
 .state { padding-block: var(--space-md); color: var(--color-ink-2); }
 .state .btn { margin-top: var(--space-sm); }
@@ -51,6 +51,14 @@ h1 { margin: var(--space-2xs) 0 18px; font-size: 30px; line-height: 1.1; }
   display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 20px;
   background: var(--color-ink); color: var(--color-paper); box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); cursor: pointer;
 }
+.add-menu { inset: auto 20px 96px auto; margin: 0; padding: var(--space-xs); border: 1px solid var(--color-rule-2); border-radius: 18px; background: var(--color-paper-2); color: var(--color-ink); }
+.add-menu:popover-open { display: grid; gap: 6px; min-width: 12rem; }
+.version { padding: 0 16px 32px; text-align: center; font-size: var(--text-xs); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); }
+.swatch { position: relative; height: 48px; border: 2px solid transparent; border-radius: var(--radius-pill); background: var(--cat-bg); cursor: pointer; }
+.swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.swatch:has(input:checked) { border-color: var(--color-ink); }
+.swatch:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .fab:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* One list */

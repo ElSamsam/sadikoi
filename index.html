@@ -37,7 +37,11 @@
 
       <div class="tiles" id="tiles"></div>
 
-      <button class="fab" type="button" id="new-task" aria-label="New task">
+      <div class="add-menu" id="add-menu" popover>
+        <button class="btn" type="button" id="new-task">New task</button>
+        <button class="btn" type="button" id="new-category">New category</button>
+      </div>
+      <button class="fab" type="button" id="add-button" popovertarget="add-menu" aria-label="Add a task or category">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </section>
@@ -113,6 +117,27 @@
       </details>
     </section>
   </main>
+
+  <footer class="version">Last update: <time id="last-update"></time></footer>
+
+  <dialog id="category-dialog" aria-labelledby="category-title">
+    <form id="category-form" novalidate>
+      <h2 id="category-title">New category</h2>
+      <div class="field">
+        <label for="category-name">Name (required)</label>
+        <input id="category-name" autocomplete="off" maxlength="30" aria-required="true" aria-describedby="category-name-help">
+        <p class="help" id="category-name-help" aria-live="polite"></p>
+      </div>
+      <fieldset class="field">
+        <legend>Colour</legend>
+        <div class="swatches" id="swatches"></div>
+      </fieldset>
+      <div class="actions">
+        <button class="btn primary" type="submit">Add category</button>
+        <button class="btn quiet" type="button" id="cancel-category">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="task-dialog" aria-labelledby="add-title">
     <form id="add-form" novalidate>

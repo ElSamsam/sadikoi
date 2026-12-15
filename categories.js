@@ -16,6 +16,18 @@ export const categories = {
   Watch: ["film", "movie", "série", "serie", "watch", "regarder", "épisode", "episode", "saison", "season", "book", "livre", "roman", "novel"],
 };
 
+// Colours offered for categories the user adds: tile background and text.
+export const customColours = [
+  { name: "Rose", bg: "#FFD6E8", ink: "#5C1236" },
+  { name: "Aqua", bg: "#C9F2F0", ink: "#0B4744" },
+  { name: "Lime", bg: "#E5F5B8", ink: "#3A4A08" },
+  { name: "Apricot", bg: "#FFE0C2", ink: "#5E3108" },
+  { name: "Periwinkle", bg: "#D8E2FF", ink: "#1B2A66" },
+  { name: "Lilac", bg: "#F0D9FF", ink: "#4A1766" },
+  { name: "Butter", bg: "#FFF1B8", ink: "#544105" },
+  { name: "Mint", bg: "#D6F5D6", ink: "#1A4A1A" },
+];
+
 // Category for entries that match no keyword.
 export const fallback = "Inbox";
 

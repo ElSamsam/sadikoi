@@ -28,6 +28,21 @@ export function saveOrder(names) {
   localStorage.setItem(orderKey, JSON.stringify(names));
 }
 
+// Categories the user added: [{ name, bg, ink }]. Kept on this device only.
+const categoriesKey = "todo.categories";
+
+export function loadCategories() {
+  try {
+    return JSON.parse(localStorage.getItem(categoriesKey)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCategories(list) {
+  localStorage.setItem(categoriesKey, JSON.stringify(list));
+}
+
 export function hasUnsyncedChanges() {
   return localStorage.getItem(unsyncedKey) === "1";
 }
