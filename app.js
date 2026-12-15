@@ -302,6 +302,8 @@ function route() {
   const screens = { [todayList]: "day", [matrix]: "matrix" };
   const screen = current ? screens[current] ?? "list" : hash === "sync" ? "sync" : "home";
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== screen;
+  // The phone's back button leaves the page, so a window left open would float over the wrong screen.
+  for (const open of document.querySelectorAll("dialog[open]")) open.close();
   render();
   scrollTo(0, 0);
 }
@@ -374,6 +376,9 @@ setupReorder(tiles, `.tile:not([data-cat="${urgent}"])`, (moved) => {
   sizeDialog.dataset.cat = held.dataset.cat;
   sizeDialog.querySelector("h2").textContent = `${held.dataset.cat}: tile size`;
   sizeDialog.returnValue = "";
+  // The finger that opened it is still down; lifting it must not count as a tap outside.
+  sizeDialog.setAttribute("closedby", "none");
+  addEventListener("pointerup", () => setTimeout(() => sizeDialog.setAttribute("closedby", "any")), { once: true });
   sizeDialog.showModal();
 });
 
