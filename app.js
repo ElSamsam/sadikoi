@@ -225,6 +225,18 @@ filters.addEventListener("click", (event) => {
 
 document.querySelector("#reload").addEventListener("click", () => location.reload());
 
+// Fetches the newest version from GitHub Pages; tasks stay, they live on the device.
+document.querySelector("#update-app").addEventListener("click", async () => {
+  const help = document.querySelector("#update-help");
+  help.textContent = "Checking for a new version...";
+  try {
+    await (await navigator.serviceWorker?.getRegistration())?.update();
+    location.reload();
+  } catch {
+    help.textContent = "Could not reach GitHub Pages. Check the connection.";
+  }
+});
+
 // Adds tasks from a JSON file; tasks whose id is already saved are skipped.
 document.querySelector("#import-file").addEventListener("change", async (event) => {
   const help = document.querySelector("#import-help");

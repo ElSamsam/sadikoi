@@ -1,5 +1,8 @@
 {
   "appId": "com.sadikoi.tasks",
   "appName": "Tasks",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://elsamsam.github.io/sadikoi/"
+  }
 }
