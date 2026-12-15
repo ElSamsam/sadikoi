@@ -1,7 +1,7 @@
 const cacheName = "todo-v1";
 const files = [
   "./", "index.html", "style.css", "tokens.css", "base.css",
-  "app.js", "reorder.js", "categories.js", "storage.js", "backup.js", "crypto.js", "github.js",
+  "app.js", "reorder.js", "quickadd.js", "categories.js", "storage.js", "backup.js", "crypto.js", "github.js",
   "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
 ];
 

@@ -91,6 +91,9 @@ h1 { margin: var(--space-2xs) 0 18px; font-size: 30px; line-height: 1.1; }
 .meta .due { font-variant-numeric: tabular-nums; }
 .notes { grid-area: notes; padding: 0 0 6px 34px; font-size: var(--text-sm); color: var(--color-ink-2); white-space: pre-line; }
 .row-actions { grid-area: actions; display: flex; }
+.section-title { display: flex; justify-content: space-between; align-items: baseline; margin: var(--space-lg) 0 var(--space-2xs); font-size: var(--text-lg); }
+.section-title .count { font-size: var(--text-sm); font-weight: 400; color: var(--color-muted); }
+.quadrant .more { margin-top: var(--space-xs); }
 .row-actions .btn { padding-inline: 10px; }
 
 /* Forms: New task dialog and Sync */
@@ -157,6 +160,8 @@ dialog h2 { margin-bottom: var(--space-md); font-size: 24px; }
 /* List colours. Unknown categories fall back to Inbox's grey. */
 [data-cat] { --cat-bg: #DCDCE0; --cat-ink: #2B2B30; }
 [data-cat="Urgent"] { --cat-bg: #F28B82; --cat-ink: #3B0906; }
+[data-cat="Today"] { --cat-bg: #F4F1EA; --cat-ink: #1F1F24; }
+[data-cat="Matrix"] { --cat-bg: #B8C4D6; --cat-ink: #16202E; }
 [data-cat="Work"] { --cat-bg: #CFE0F8; --cat-ink: #14305A; }
 [data-cat="School"] { --cat-bg: #34343C; --cat-ink: #F5F5F7; --cat-edge: #55555F; --cat-title: #ECECF1; }
 [data-cat="Learning"] { --cat-bg: #DED3F5; --cat-ink: #35226A; }

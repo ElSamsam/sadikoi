@@ -59,6 +59,33 @@
       <ul class="tasks" id="tasks"></ul>
     </section>
 
+    <section class="view" id="day" data-cat="Today" aria-labelledby="day-title" hidden>
+      <h1 class="list-title" id="day-title">Today</h1>
+      <p class="help" id="day-count"></p>
+      <p class="state" id="day-empty" hidden>Nothing planned for today. Plan tasks with + or keep some from yesterday.</p>
+      <ul class="tasks" id="day-tasks"></ul>
+
+      <div id="day-leftover-block" hidden>
+        <h2 class="section-title">From yesterday</h2>
+        <p class="help">Not done yet. Keep the ones you still want today.</p>
+        <ul class="tasks" id="day-leftover"></ul>
+      </div>
+
+      <div id="day-next-block" hidden>
+        <h2 class="section-title">Tomorrow</h2>
+        <ul class="tasks" id="day-next"></ul>
+      </div>
+    </section>
+
+    <section class="view" id="matrix" data-cat="Matrix" aria-labelledby="matrix-title" hidden>
+      <h1 class="list-title" id="matrix-title">Matrix</h1>
+      <p class="help">Urgent is the Urgent button; important is high importance (red).</p>
+      <div class="quadrant"><h2 class="section-title">Urgent and important <span class="count"></span></h2><ul class="tasks"></ul><p class="help more"></p></div>
+      <div class="quadrant"><h2 class="section-title">Important, not urgent <span class="count"></span></h2><ul class="tasks"></ul><p class="help more"></p></div>
+      <div class="quadrant"><h2 class="section-title">Urgent, not important <span class="count"></span></h2><ul class="tasks"></ul><p class="help more"></p></div>
+      <div class="quadrant"><h2 class="section-title">Neither <span class="count"></span></h2><ul class="tasks"></ul><p class="help more"></p></div>
+    </section>
+
     <section class="view" id="sync" aria-labelledby="sync-title" hidden>
       <h1 id="sync-title">Sync</h1>
       <fieldset id="backup-fields">
@@ -157,8 +184,9 @@
       <fieldset id="add-fields">
         <div class="field">
           <label for="title">Task (required)</label>
-          <input id="title" name="title" autocomplete="off" aria-required="true" aria-describedby="title-help">
+          <input id="title" name="title" autocomplete="off" aria-required="true" aria-describedby="title-help title-hint">
           <p class="help" id="title-help" aria-live="polite"></p>
+          <p class="help" id="title-hint">Shortcuts: #list, ! urgent, p1 p2 p3 importance, today or demain.</p>
         </div>
 
         <div class="field">
@@ -179,6 +207,15 @@
         <label class="level plain urgent-toggle field">
           <input type="checkbox" name="urgent">Urgent
         </label>
+
+        <fieldset class="field">
+          <legend>Plan for</legend>
+          <div class="levels">
+            <label class="level plain"><input type="radio" name="plan" value="" checked>Later</label>
+            <label class="level plain"><input type="radio" name="plan" value="today">Today</label>
+            <label class="level plain"><input type="radio" name="plan" value="tomorrow">Tomorrow</label>
+          </div>
+        </fieldset>
 
         <fieldset class="field">
           <legend>Importance</legend>
@@ -220,6 +257,7 @@
       <span class="meta"><span class="tag-urgent">Urgent</span><span class="from"></span><span class="due"></span></span>
       <span class="notes"></span>
       <span class="row-actions">
+        <button class="btn quiet keep" type="button" hidden>Keep</button>
         <button class="btn quiet edit" type="button">Edit</button>
         <button class="btn quiet delete" type="button">Delete</button>
       </span>

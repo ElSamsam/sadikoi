@@ -2,12 +2,19 @@ import { categories, customColours, fallback, suggest } from "./categories.js";
 import { loadTasks, saveTasks, loadOrder, saveOrder, loadCategories, saveCategories, loadSizes, saveSizes } from "./storage.js";
 import { setupBackup } from "./backup.js";
 import { setupReorder } from "./reorder.js";
+import { parseQuickAdd } from "./quickadd.js";
 
-// Urgent is not a stored category: it gathers every task marked urgent, whatever its own list.
+// Smart lists are not stored categories: each gathers tasks from every list.
 const urgent = "Urgent";
+const todayList = "Today";
+const matrix = "Matrix";
+const smartLists = [urgent, todayList, matrix];
 const rank = { high: 0, medium: 1, low: 2 };
-// Tasks a tile previews at each size; Urgent is always wide.
+// Tasks a tile previews at each size; Urgent is always wide, Today starts wide.
 const previewCount = { small: 0, wide: 3, large: 6 };
+const defaultSize = { [urgent]: "wide", [todayList]: "wide" };
+// Rows each Matrix quadrant shows before "more".
+const quadrantRows = 5;
 // Only Watch tasks carry a type.
 const watch = "Watch";
 const kindNames = { book: "Book", film: "Film", series: "Series" };
@@ -59,10 +66,17 @@ document.querySelector("#last-update").textContent = new Date(document.lastModif
   .toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })
   .replace(",", "");
 
+// Local date as YYYY-MM-DD, days from today; the Swedish format is exactly that.
+function isoDate(offset = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return date.toLocaleDateString("sv-SE");
+}
+
 // Built-in lists, then the user's own, then any list a restored task names that this device does not know.
 function categoryNames() {
   const names = [...Object.keys(categories), fallback, ...loadCategories().map((c) => c.name), ...(tasks ?? []).map((t) => t.category)];
-  return [...new Set(names)].filter(Boolean);
+  return [...new Set(names)].filter((name) => name && !smartLists.includes(name));
 }
 
 function fillCategorySelect() {
@@ -75,10 +89,20 @@ titleInput.addEventListener("input", () => {
   titleInput.removeAttribute("aria-invalid");
   titleHelp.textContent = "";
   titleHelp.classList.remove("is-error");
+  const typed = parseQuickAdd(titleInput.value, categoryNames());
+  if (typed.urgent) form.elements.urgent.checked = true;
+  if (typed.priority) form.elements.priority.value = typed.priority;
+  if (typed.day) form.elements.plan.value = typed.day;
+  if (typed.category) {
+    categorySelect.value = typed.category;
+    categoryChosenByUser = true;
+    categoryHelp.textContent = `List set by #${typed.category}.`;
+    showKindField();
+  }
   if (categoryChosenByUser) return;
-  const { category, matches } = suggest(titleInput.value);
+  const { category, matches } = suggest(typed.title);
   categorySelect.value = category;
-  if (titleInput.value.trim() === "") categoryHelp.textContent = "";
+  if (typed.title === "") categoryHelp.textContent = "";
   else if (matches.length) categoryHelp.textContent = `Suggested from: ${matches.join(", ")}.`;
   else categoryHelp.textContent = `No keyword matched. Sorted to ${fallback}.`;
   showKindField();
@@ -96,7 +120,7 @@ function showKindField() {
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const title = titleInput.value.trim();
+  const { title } = parseQuickAdd(titleInput.value, categoryNames());
   if (title === "") {
     titleInput.setAttribute("aria-invalid", "true");
     titleHelp.textContent = "Enter a title for the task.";
@@ -113,6 +137,7 @@ form.addEventListener("submit", (event) => {
     notes: data.get("notes").trim(),
     kind: data.get("category") === watch ? data.get("kind") ?? undefined : undefined,
     urgent: data.get("urgent") === "on",
+    day: { today: isoDate(0), tomorrow: isoDate(1) }[data.get("plan")],
   };
   // The edited task may be gone if a restore replaced the list; it is then added as new.
   const task = editingId && tasks.find((t) => t.id === editingId);
@@ -143,6 +168,7 @@ function startEdit(task) {
   form.elements.notes.value = task.notes || "";
   if (task.kind) form.elements.kind.value = task.kind;
   form.elements.urgent.checked = Boolean(task.urgent);
+  form.elements.plan.value = task.day === isoDate(0) ? "today" : task.day === isoDate(1) ? "tomorrow" : "";
   showKindField();
   categoryChosenByUser = true;
   formTitle.textContent = "Edit task";
@@ -164,15 +190,25 @@ function resetForm() {
   submitButton.textContent = "Add task";
 }
 
-taskList.addEventListener("change", (event) => {
+// Task rows live in several screens, so their buttons are handled once for all of them.
+const main = document.querySelector("main");
+
+main.addEventListener("change", (event) => {
+  if (!event.target.closest(".task")) return;
   const task = taskOf(event.target);
   task.done = event.target.checked;
   saveTasks(tasks);
   render();
 });
 
-taskList.addEventListener("click", (event) => {
+main.addEventListener("click", (event) => {
+  if (!event.target.closest(".task")) return;
   if (event.target.matches(".edit")) return startEdit(taskOf(event.target));
+  if (event.target.matches(".keep")) {
+    taskOf(event.target).day = isoDate(0);
+    saveTasks(tasks);
+    return render();
+  }
   if (!event.target.matches(".delete")) return;
   const task = taskOf(event.target);
   if (!confirm(`Delete "${task.title}"?`)) return;
@@ -234,7 +270,7 @@ document.querySelector("#cancel-category").addEventListener("click", () => categ
 categoryForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const name = categoryName.value.trim();
-  const taken = [urgent, ...categoryNames()].some((n) => n.toLowerCase() === name.toLowerCase());
+  const taken = [...smartLists, ...categoryNames()].some((n) => n.toLowerCase() === name.toLowerCase());
   const problem = name === "" ? "Enter a name for the category." : taken ? "A category with this name already exists." : "";
   categoryNameHelp.textContent = problem;
   categoryNameHelp.classList.toggle("is-error", Boolean(problem));
@@ -251,7 +287,8 @@ function route() {
   const list = hash.startsWith("list=") ? hash.slice(5) : null;
   if (list !== current) kindFilter = "";
   current = list;
-  const screen = current ? "list" : hash === "sync" ? "sync" : "home";
+  const screens = { [todayList]: "day", [matrix]: "matrix" };
+  const screen = current ? screens[current] ?? "list" : hash === "sync" ? "sync" : "home";
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== screen;
   render();
   scrollTo(0, 0);
@@ -263,8 +300,17 @@ function taskOf(element) {
   return tasks.find((t) => t.id === id);
 }
 
+const important = (t) => t.priority === "high";
+
+// Today: planned for today, or open and due today or earlier. Matrix: its first quadrant.
 function tasksIn(name) {
-  return tasks.filter((t) => (name === urgent ? t.urgent : t.category === name)).sort(byOrder);
+  const today = isoDate(0);
+  const belongs = {
+    [urgent]: (t) => t.urgent,
+    [todayList]: (t) => t.day === today || (!t.done && t.due && t.due <= today),
+    [matrix]: (t) => t.urgent && important(t),
+  }[name] ?? ((t) => t.category === name);
+  return tasks.filter(belongs).sort(byOrder);
 }
 
 // Open tasks first, then high to low importance, then by due date (no date last), then oldest first.
@@ -289,16 +335,18 @@ function render() {
   // Lists show once they have a task; ones the user added show from the start.
   const added = loadCategories().map((c) => c.name);
   const used = categoryNames().filter((name) => added.includes(name) || tasks.some((t) => t.category === name));
-  const shown = [urgent, ...byTileOrder(used)];
+  const shown = [urgent, ...byTileOrder([todayList, matrix, ...used])];
   tiles.replaceChildren(...shown.map(tile));
   chips.replaceChildren(...shown.map(chip));
-  if (current) renderList();
+  if (current === todayList) renderDay();
+  else if (current === matrix) renderMatrix();
+  else if (current) renderList();
 }
 
 // The user's own order first; categories never moved keep their place after those.
 function byTileOrder(names) {
   const order = loadOrder();
-  const all = categoryNames();
+  const all = [todayList, matrix, ...categoryNames()];
   const position = (name) => (order.includes(name) ? order.indexOf(name) : order.length + all.indexOf(name));
   return names.sort((a, b) => position(a) - position(b));
 }
@@ -331,7 +379,7 @@ function tile(name) {
   const inList = tasksIn(name);
   link.querySelector(".count").textContent = openCount(inList);
   link.querySelector(".name").textContent = name;
-  const size = name === urgent ? "wide" : loadSizes()[name] ?? "small";
+  const size = name === urgent ? "wide" : loadSizes()[name] ?? defaultSize[name] ?? "small";
   link.classList.add(size);
   const preview = link.querySelector(".preview");
   const shown = inList.filter((t) => !t.done).slice(0, previewCount[size]);
@@ -379,11 +427,46 @@ function renderList() {
   filters.hidden = !isWatch;
   for (const button of filters.children) button.setAttribute("aria-pressed", button.dataset.kind === kindFilter);
   listEmpty.hidden = inList.length > 0;
-  taskList.replaceChildren(...inList.map(taskRow));
+  taskList.replaceChildren(...inList.map((t) => taskRow(t)));
   chips.querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
-function taskRow(task) {
+// Today: what is planned, then yesterday's unfinished plans to keep, then tomorrow.
+function renderDay() {
+  const today = isoDate(0);
+  const tomorrow = isoDate(1);
+  const planned = tasksIn(todayList);
+  const open = tasks.filter((t) => !t.done && !planned.includes(t));
+  const leftover = open.filter((t) => t.day && t.day < today).sort(byOrder);
+  const next = open.filter((t) => t.day === tomorrow || t.due === tomorrow).sort(byOrder);
+  document.querySelector("#day-count").textContent = `${openCount(planned)} open`;
+  document.querySelector("#day-empty").hidden = planned.length > 0;
+  document.querySelector("#day-tasks").replaceChildren(...planned.map((t) => taskRow(t)));
+  document.querySelector("#day-leftover-block").hidden = leftover.length === 0;
+  document.querySelector("#day-leftover").replaceChildren(...leftover.map((t) => taskRow(t, { keep: true })));
+  document.querySelector("#day-next-block").hidden = next.length === 0;
+  document.querySelector("#day-next").replaceChildren(...next.map((t) => taskRow(t)));
+}
+
+// Eisenhower matrix: urgent is the Urgent button, important is high importance.
+function renderMatrix() {
+  const open = tasks.filter((t) => !t.done).sort(byOrder);
+  const quadrants = [
+    (t) => t.urgent && important(t),
+    (t) => !t.urgent && important(t),
+    (t) => t.urgent && !important(t),
+    (t) => !t.urgent && !important(t),
+  ];
+  document.querySelectorAll(".quadrant").forEach((block, index) => {
+    const inQuadrant = open.filter(quadrants[index]);
+    block.querySelector(".count").textContent = inQuadrant.length;
+    block.querySelector(".tasks").replaceChildren(...inQuadrant.slice(0, quadrantRows).map((t) => taskRow(t)));
+    const more = inQuadrant.length - quadrantRows;
+    block.querySelector(".more").textContent = more > 0 ? `and ${more} more` : "";
+  });
+}
+
+function taskRow(task, { keep = false } = {}) {
   const row = document.querySelector("#task-template").content.firstElementChild.cloneNode(true);
   row.dataset.id = task.id;
   row.classList.toggle("done", task.done);
@@ -393,8 +476,8 @@ function taskRow(task) {
   const dot = row.querySelector(".dot");
   dot.classList.add(task.priority);
   dot.setAttribute("aria-label", `${task.priority} importance`);
-  // Urgent mixes lists, so each row says where it comes from; Watch rows say their type.
-  const from = current === urgent ? task.category : kindNames[task.kind] || "";
+  // Smart lists mix lists, so each row says where it comes from; Watch rows say their type.
+  const from = smartLists.includes(current) ? task.category : kindNames[task.kind] || "";
   row.querySelector(".from").textContent = from;
   const tag = row.querySelector(".tag-urgent");
   tag.hidden = !task.urgent || current === urgent;
@@ -402,6 +485,7 @@ function taskRow(task) {
   row.querySelector(".meta").hidden = tag.hidden && !from && !task.due;
   row.querySelector(".notes").textContent = task.notes || "";
   row.querySelector(".notes").hidden = !task.notes;
+  row.querySelector(".keep").hidden = !keep;
   return row;
 }
 
