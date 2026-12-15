@@ -103,6 +103,15 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
 .level.low:has(input:checked) { border-color: var(--color-low); }
 .level.medium:has(input:checked) { border-color: var(--color-medium); }
 .level.high:has(input:checked) { border-color: var(--color-high); }
+.level.plain::before { content: none; }
+.level.plain:has(input:checked) { border-color: var(--color-ink); }
+
+.filters { display: flex; gap: 6px; margin-top: var(--space-sm); overflow-x: auto; scrollbar-width: none; }
+.filter {
+  flex: none; height: 44px; padding: 0 14px; border: 1px solid var(--color-rule-2); border-radius: 22px;
+  background: var(--color-paper-2); color: var(--color-ink); cursor: pointer;
+}
+.filter[aria-pressed="true"] { border-color: var(--cat-bg); background: var(--cat-bg); color: var(--cat-ink); }
 
 .btn {
   min-height: 48px; padding: 0 var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-pill);

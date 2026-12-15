@@ -45,6 +45,12 @@
     <section class="view" id="list" aria-labelledby="list-name" hidden>
       <h1 class="list-title" id="list-name"></h1>
       <p class="help" id="list-count"></p>
+      <div class="filters" id="filters" role="group" aria-label="Show" hidden>
+        <button class="filter" type="button" data-kind="">All</button>
+        <button class="filter" type="button" data-kind="book">Books</button>
+        <button class="filter" type="button" data-kind="film">Films</button>
+        <button class="filter" type="button" data-kind="series">Series</button>
+      </div>
       <p class="state" id="list-empty" hidden>No tasks in this list.</p>
       <ul class="tasks" id="tasks"></ul>
     </section>
@@ -123,6 +129,15 @@
           <select id="category" name="category" aria-describedby="category-help"></select>
           <p class="help" id="category-help" aria-live="polite"></p>
         </div>
+
+        <fieldset class="field" id="kind-field" hidden>
+          <legend>Type</legend>
+          <div class="levels">
+            <label class="level plain"><input type="radio" name="kind" value="book">Book</label>
+            <label class="level plain"><input type="radio" name="kind" value="film">Film</label>
+            <label class="level plain"><input type="radio" name="kind" value="series">Series</label>
+          </div>
+        </fieldset>
 
         <fieldset class="field">
           <legend>Importance</legend>

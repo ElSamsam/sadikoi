@@ -13,7 +13,7 @@ export const categories = {
   Food: ["recipe", "recette", "salade", "salad", "cook", "cuisiner", "dinner", "dîner", "repas", "meal", "chicken", "poulet"],
   Outings: ["restaurant", "resto", "cinéma", "cinema", "patinoire", "concert", "bar", "sortie", "soirée", "party"],
   Ideas: ["idea", "idée", "someday", "brainstorm"],
-  Watch: ["film", "movie", "série", "serie", "watch", "regarder", "épisode", "episode", "saison", "season"],
+  Watch: ["film", "movie", "série", "serie", "watch", "regarder", "épisode", "episode", "saison", "season", "book", "livre", "roman", "novel"],
 };
 
 // Category for entries that match no keyword.

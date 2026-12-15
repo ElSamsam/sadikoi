@@ -6,6 +6,9 @@ import { setupBackup } from "./backup.js";
 const urgent = "Urgent";
 const categoryNames = [...Object.keys(categories), fallback];
 const rank = { high: 0, medium: 1, low: 2 };
+// Only Watch tasks carry a type.
+const watch = "Watch";
+const kindNames = { book: "Book", film: "Film", series: "Series" };
 
 const dialog = document.querySelector("#task-dialog");
 const form = document.querySelector("#add-form");
@@ -25,6 +28,8 @@ const listName = document.querySelector("#list-name");
 const listCount = document.querySelector("#list-count");
 const listEmpty = document.querySelector("#list-empty");
 const taskList = document.querySelector("#tasks");
+const kindField = document.querySelector("#kind-field");
+const filters = document.querySelector("#filters");
 
 let tasks;
 try {
@@ -35,6 +40,8 @@ try {
 
 // Name of the open list, or null on the dashboard and Sync screens.
 let current = null;
+// Type shown in the Watch list: "" for all, or book, film, series.
+let kindFilter = "";
 // Id of the task loaded into the form, or null when adding.
 let editingId = null;
 // Once the user picks a category, typing no longer changes it.
@@ -57,12 +64,18 @@ titleInput.addEventListener("input", () => {
   if (titleInput.value.trim() === "") categoryHelp.textContent = "";
   else if (matches.length) categoryHelp.textContent = `Suggested from: ${matches.join(", ")}.`;
   else categoryHelp.textContent = `No keyword matched. Sorted to ${fallback}.`;
+  showKindField();
 });
 
 categorySelect.addEventListener("change", () => {
   categoryChosenByUser = true;
   categoryHelp.textContent = "Category chosen by you.";
+  showKindField();
 });
+
+function showKindField() {
+  kindField.hidden = categorySelect.value !== watch;
+}
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -81,6 +94,7 @@ form.addEventListener("submit", (event) => {
     priority: data.get("priority"),
     due: data.get("due"),
     notes: data.get("notes").trim(),
+    kind: data.get("category") === watch ? data.get("kind") ?? undefined : undefined,
   };
   // The edited task may be gone if a restore replaced the list; it is then added as new.
   const task = editingId && tasks.find((t) => t.id === editingId);
@@ -106,6 +120,8 @@ function startEdit(task) {
   form.elements.priority.value = task.priority;
   form.elements.due.value = task.due || "";
   form.elements.notes.value = task.notes || "";
+  if (task.kind) form.elements.kind.value = task.kind;
+  showKindField();
   categoryChosenByUser = true;
   formTitle.textContent = "Edit task";
   submitButton.textContent = "Save changes";
@@ -119,6 +135,7 @@ function resetForm() {
   categorySelect.value = fallback;
   categoryChosenByUser = false;
   categoryHelp.textContent = "";
+  showKindField();
   titleHelp.textContent = "";
   titleInput.removeAttribute("aria-invalid");
   formTitle.textContent = "New task";
@@ -140,6 +157,12 @@ taskList.addEventListener("click", (event) => {
   tasks = tasks.filter((t) => t !== task);
   saveTasks(tasks);
   render();
+});
+
+filters.addEventListener("click", (event) => {
+  if (!event.target.matches(".filter")) return;
+  kindFilter = event.target.dataset.kind;
+  renderList();
 });
 
 document.querySelector("#reload").addEventListener("click", () => location.reload());
@@ -166,7 +189,9 @@ document.querySelector("#import-file").addEventListener("change", async (event) 
 // The address holds the screen (#, #list=Work, #sync), so the phone's back gesture works.
 function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
-  current = hash.startsWith("list=") ? hash.slice(5) : null;
+  const list = hash.startsWith("list=") ? hash.slice(5) : null;
+  if (list !== current) kindFilter = "";
+  current = list;
   const screen = current ? "list" : hash === "sync" ? "sync" : "home";
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== screen;
   render();
@@ -228,10 +253,13 @@ function chip(name) {
 }
 
 function renderList() {
-  const inList = tasksIn(current);
+  const isWatch = current === watch;
+  const inList = tasksIn(current).filter((t) => !isWatch || !kindFilter || t.kind === kindFilter);
   listSection.dataset.cat = current;
   listName.textContent = current;
   listCount.textContent = `${openCount(inList)} open`;
+  filters.hidden = !isWatch;
+  for (const button of filters.children) button.setAttribute("aria-pressed", button.dataset.kind === kindFilter);
   listEmpty.hidden = inList.length > 0;
   taskList.replaceChildren(...inList.map(taskRow));
   chips.querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
@@ -247,10 +275,11 @@ function taskRow(task) {
   const dot = row.querySelector(".dot");
   dot.classList.add(task.priority);
   dot.setAttribute("aria-label", `${task.priority} importance`);
-  // Urgent mixes lists, so each row says where it comes from.
-  row.querySelector(".from").textContent = current === urgent ? task.category : "";
+  // Urgent mixes lists, so each row says where it comes from; Watch rows say their type.
+  const from = current === urgent ? task.category : kindNames[task.kind] || "";
+  row.querySelector(".from").textContent = from;
   row.querySelector(".due").textContent = task.due;
-  row.querySelector(".meta").hidden = current !== urgent && !task.due;
+  row.querySelector(".meta").hidden = !from && !task.due;
   row.querySelector(".notes").textContent = task.notes || "";
   row.querySelector(".notes").hidden = !task.notes;
   return row;
