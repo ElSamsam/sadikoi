@@ -1,4 +1,4 @@
-# Todo App: Plan v9
+# Todo App: Plan v10
 
 ## Target
 - Device: Samsung A54 (Android)
@@ -8,7 +8,7 @@
 
 ## Build path
 1. PWA (HTML, CSS, JavaScript, no framework). Hosted as static files on GitHub Pages (public repo, app code only; personal data files never go in the repo). Data in the phone's localStorage for now; IndexedDB when the data outgrows it.
-2. Capacitor wrapper early, for native local notifications and alarms.
+2. Capacitor wrapper early, for native local notifications and alarms. Set up: Capacitor 9, Android project in android/, `npm run android` copies the app into it, Android Studio installs it on the phone. Needs Node 24 (in ~/.local/node on the school machine). The app keeps its own storage, separate from the browser version; Sync from GitHub brings the tasks across.
 3. Kotlin rewrite later, once the main features are settled.
 
 ## Design
@@ -22,7 +22,8 @@
 ## Files (flat, one role each)
 - index.html: page and templates
 - app.js: screen behaviour
-- reorder.js: tap, hold and drag to reorder dashboard tiles
+- reorder.js: tap, hold and drag to reorder dashboard tiles; hold and release to resize
+- quickadd.js: shortcuts typed in a task title (tested by quickadd.test.mjs, run with node)
 - categories.js: categories, keywords, suggestion
 - storage.js: load and save tasks
 - crypto.js: passphrase encryption (PBKDF2-SHA256, AES-256-GCM)
@@ -32,10 +33,11 @@
 - sw.js, manifest.webmanifest, icon files: install and offline
 
 ## Task fields
-Title, category, due date, priority, notes, done, urgent, kind.
+Title, category, due date, priority, notes, done, urgent, kind, day.
 Priority (shown as importance): low, medium, high.
 Urgent: true or false, set with the Urgent button; independent of priority.
 Kind (Watch only): book, film or series.
+Day: the date (YYYY-MM-DD) the task is planned for, set with Plan for (Later, Today, Tomorrow) or a Quick Add word.
 
 ## Categories and starter keywords
 - Work: meeting, réunion, report, rapport, client, boss, patron, project, projet, presentation, présentation, email, courriel
@@ -68,11 +70,17 @@ Categories and keywords are editable inside the app (not built yet).
 - Morning notification with the day's plan.
 - Delivered by Capacitor local notifications.
 
-## Daily plan
-- Today's tasks grouped by category.
-- Auto-suggested tasks for the day (from due dates and priority).
-- Unfinished tasks roll over to tomorrow.
-- User's own model (from their notes): Yesterday / Today / Tomorrow. Today's unfinished tasks move to Yesterday; the next day the user picks which Yesterday tasks to keep in Today. States: To be done, Doing, Will do.
+## Daily plan (built)
+- Today: tasks planned for today, plus open tasks due today or earlier; done ones stay at the bottom.
+- From yesterday: unfinished tasks planned for an earlier day, each with Keep to move it to today (the user's Yesterday / Today / Tomorrow model, like Microsoft To Do's suggestions).
+- Tomorrow: tasks planned or due tomorrow.
+- Not built: states To be done, Doing, Will do.
+
+## Quick Add (built)
+Typed in the task title, removed from the saved title: #list (accents, spaces and dashes ignored), ! urgent, p1 p2 p3 importance, today / aujourd'hui / tomorrow / demain plan the day.
+
+## Matrix (built)
+Eisenhower quadrants from two existing fields: urgent (the Urgent button) and important (high importance). Urgent and important, Important not urgent, Urgent not important, Neither; 5 rows each, then a count.
 
 ## Weekly plan
 - 7-day overview grid.
@@ -97,12 +105,13 @@ Categories and keywords are editable inside the app (not built yet).
 - Backup reminder banner (not built).
 
 ## Screens (built)
-Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has its own address (#, #list=Work, #sync), so the back gesture works.
-1. Dashboard: Urgent tile first and full width, then one tile per list with tasks, showing the open count. Tap and hold a tile to drag it elsewhere; the order is kept on this device only. [+] at bottom right opens New task.
+Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has its own address (#, #list=Work, #sync), so the back gesture works. Footer: Last update, the deploy time of the running version.
+1. Dashboard: Urgent tile first and full width, then Today and Matrix, then one tile per list with tasks (and lists the user added). Tap and hold a tile to drag it; hold and release to choose Small (count), Wide (top 3 tasks) or Large (top 6). Order and sizes are kept on this device only. [+] at bottom right opens a menu: New task or New category (name and one of 8 pastel colours).
 2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Books / Films / Series filters.
 3. Sync: passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
-- New task / Edit: task, category (suggested), Type (Watch only), Urgent, importance; due date and notes folded.
-- Later: Today (Yesterday / Today / Tomorrow), Week, category and keyword editing, reminders.
+4. Today and Matrix: see above.
+- New task / Edit: task (with Quick Add), category (suggested), Type (Watch only), Urgent, Plan for, importance; due date and notes folded.
+- Later: Week, editing and deleting categories and keywords, reminders.
 
 ## Build log
 - Slice 1 (built): one screen with the add-task form, category suggestion, and the task list grouped by category with done and delete. Installable as a PWA, works offline.
@@ -111,11 +120,13 @@ Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has 
 - Slice 1.7 (built): edit task; Sync from GitHub, which replaces local tasks only when GitHub holds a newer version and asks first if this device has unsaved changes; Back up warns before overwriting another device's backup.
 - Slice 1.8 (built): Night ink redesign with dashboard tiles, top nav, Urgent list, importance dots and New task dialog.
 - Slice 1.9 (built): Watch type and filters; Urgent button separate from importance; tap, hold and drag to reorder tiles.
+- Slice 1.10 (built): Last update footer; New category; resizable tiles with task previews; Capacitor 9 Android project.
+- Slice 2 (built): Today with From yesterday and Tomorrow; Quick Add shortcuts; Matrix. Ideas taken from Things 3, Apple Reminders, Microsoft To Do, Todoist and TickTick.
 
 ## Open items
-- Slice 2: Today screen with Yesterday / Today / Tomorrow.
+- Reminders through Capacitor local notifications (the main reason for the Android app).
 - Set a type on the 46 imported Watch items.
-- Tile order is not part of the backup, so each device keeps its own.
+- Tile order, tile sizes and added categories are not part of the backup, so each device keeps its own; a list a restored task names still shows, in grey.
 - Backup reminder banner.
 - Merging two devices' changes (needs an edit date on each task).
 - Capacitor setup steps.
