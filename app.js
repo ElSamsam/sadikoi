@@ -1,11 +1,13 @@
 import { categories, customColours, fallback, suggest } from "./categories.js";
-import { loadTasks, saveTasks, loadOrder, saveOrder, loadCategories, saveCategories } from "./storage.js";
+import { loadTasks, saveTasks, loadOrder, saveOrder, loadCategories, saveCategories, loadSizes, saveSizes } from "./storage.js";
 import { setupBackup } from "./backup.js";
 import { setupReorder } from "./reorder.js";
 
 // Urgent is not a stored category: it gathers every task marked urgent, whatever its own list.
 const urgent = "Urgent";
 const rank = { high: 0, medium: 1, low: 2 };
+// Tasks a tile previews at each size; Urgent is always wide.
+const previewCount = { small: 0, wide: 3, large: 6 };
 // Only Watch tasks carry a type.
 const watch = "Watch";
 const kindNames = { book: "Book", film: "Film", series: "Series" };
@@ -301,10 +303,23 @@ function byTileOrder(names) {
   return names.sort((a, b) => position(a) - position(b));
 }
 
+const sizeDialog = document.querySelector("#size-dialog");
+
 // Lists with no tasks have no tile, so they keep their old position after the moved ones.
 setupReorder(tiles, `.tile:not([data-cat="${urgent}"])`, (moved) => {
   const names = moved.map((link) => link.dataset.cat);
   saveOrder([...names, ...loadOrder().filter((name) => !names.includes(name))]);
+  render();
+}, (held) => {
+  sizeDialog.dataset.cat = held.dataset.cat;
+  sizeDialog.querySelector("h2").textContent = `${held.dataset.cat}: tile size`;
+  sizeDialog.returnValue = "";
+  sizeDialog.showModal();
+});
+
+sizeDialog.addEventListener("close", () => {
+  if (!(sizeDialog.returnValue in previewCount)) return;
+  saveSizes({ ...loadSizes(), [sizeDialog.dataset.cat]: sizeDialog.returnValue });
   render();
 });
 
@@ -313,9 +328,28 @@ function tile(name) {
   link.href = `#list=${encodeURIComponent(name)}`;
   paint(link, name);
   link.draggable = false;
-  link.querySelector(".count").textContent = openCount(tasksIn(name));
+  const inList = tasksIn(name);
+  link.querySelector(".count").textContent = openCount(inList);
   link.querySelector(".name").textContent = name;
+  const size = name === urgent ? "wide" : loadSizes()[name] ?? "small";
+  link.classList.add(size);
+  const preview = link.querySelector(".preview");
+  const shown = inList.filter((t) => !t.done).slice(0, previewCount[size]);
+  preview.hidden = shown.length === 0;
+  preview.replaceChildren(...shown.map(previewRow));
   return link;
+}
+
+function previewRow(task) {
+  const row = document.createElement("li");
+  const dot = document.createElement("span");
+  dot.className = `dot ${task.priority}`;
+  dot.setAttribute("role", "img");
+  dot.setAttribute("aria-label", `${task.priority} importance`);
+  const title = document.createElement("span");
+  title.textContent = task.title;
+  row.append(dot, title);
+  return row;
 }
 
 // Built-in lists take their colours from style.css; added ones carry their own.

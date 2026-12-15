@@ -120,6 +120,18 @@
 
   <footer class="version">Last update: <time id="last-update"></time></footer>
 
+  <dialog id="size-dialog" aria-labelledby="size-title">
+    <form method="dialog">
+      <h2 id="size-title">Tile size</h2>
+      <div class="actions">
+        <button class="btn" value="small">Small: count only</button>
+        <button class="btn" value="wide">Wide: top 3 tasks</button>
+        <button class="btn" value="large">Large: top 6 tasks</button>
+        <button class="btn quiet" value="">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="category-dialog" aria-labelledby="category-title">
     <form id="category-form" novalidate>
       <h2 id="category-title">New category</h2>
@@ -198,7 +210,7 @@
   </dialog>
 
   <template id="tile-template">
-    <a class="tile"><span class="count"></span><span class="name"></span></a>
+    <a class="tile"><span class="count"></span><span class="name"></span><ul class="preview" hidden></ul></a>
   </template>
 
   <template id="task-template">

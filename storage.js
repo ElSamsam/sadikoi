@@ -13,35 +13,30 @@ export function saveTasks(tasks) {
   localStorage.setItem(unsyncedKey, "1");
 }
 
-// Order of the dashboard tiles, as category names. Kept on this device only.
-const orderKey = "todo.order";
-
-export function loadOrder() {
+// Dashboard settings below are kept on this device only; a damaged value falls back to the default.
+function loadSetting(key, fallback) {
   try {
-    return JSON.parse(localStorage.getItem(orderKey)) ?? [];
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
-export function saveOrder(names) {
-  localStorage.setItem(orderKey, JSON.stringify(names));
+function saveSetting(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
 }
 
-// Categories the user added: [{ name, bg, ink }]. Kept on this device only.
-const categoriesKey = "todo.categories";
+// Order of the dashboard tiles, as category names.
+export const loadOrder = () => loadSetting("todo.order", []);
+export const saveOrder = (names) => saveSetting("todo.order", names);
 
-export function loadCategories() {
-  try {
-    return JSON.parse(localStorage.getItem(categoriesKey)) ?? [];
-  } catch {
-    return [];
-  }
-}
+// Categories the user added: [{ name, bg, ink }].
+export const loadCategories = () => loadSetting("todo.categories", []);
+export const saveCategories = (list) => saveSetting("todo.categories", list);
 
-export function saveCategories(list) {
-  localStorage.setItem(categoriesKey, JSON.stringify(list));
-}
+// Tile size per category: { Work: "wide" }. Missing means small.
+export const loadSizes = () => loadSetting("todo.sizes", {});
+export const saveSizes = (sizes) => saveSetting("todo.sizes", sizes);
 
 export function hasUnsyncedChanges() {
   return localStorage.getItem(unsyncedKey) === "1";

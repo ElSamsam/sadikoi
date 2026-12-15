@@ -1,14 +1,15 @@
 // Tap and hold an item, then drag it to a new place among its siblings, like icons on a phone home screen.
+// A hold released without moving, or a right-click or menu key, calls onHold for that item instead.
 const holdMs = 400;
 const slop = 10; // pixels a finger may drift before the hold counts as a scroll
 
-export function setupReorder(container, itemSelector, onDrop) {
+export function setupReorder(container, itemSelector, onDrop, onHold) {
   let press = null;
   let suppressClick = false;
 
   container.addEventListener("pointerdown", (event) => {
     const item = event.target.closest(itemSelector);
-    if (!item || !event.isPrimary) return;
+    if (!item || !event.isPrimary || event.button !== 0) return;
     press = { item, x: event.clientX, y: event.clientY, dragging: false, pointerId: event.pointerId };
     press.timer = setTimeout(startDrag, holdMs);
   });
@@ -30,6 +31,7 @@ export function setupReorder(container, itemSelector, onDrop) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > slop) cancel();
       return;
     }
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > slop) press.moved = true;
     // shortcut: scrolls only while the finger moves near an edge; add a timed scroll if long lists need it.
     if (event.clientY < 80) scrollBy(0, -12);
     else if (event.clientY > innerHeight - 80) scrollBy(0, 12);
@@ -65,7 +67,8 @@ export function setupReorder(container, itemSelector, onDrop) {
       press.item.style.transform = "";
       container.classList.remove("arranging");
       suppressClick = true;
-      onDrop([...container.querySelectorAll(itemSelector)]);
+      if (press.moved) onDrop([...container.querySelectorAll(itemSelector)]);
+      else onHold(press.item);
     }
     cancel();
   }
@@ -81,7 +84,11 @@ export function setupReorder(container, itemSelector, onDrop) {
     suppressClick = false;
     event.preventDefault();
   }, true);
+  // During a touch hold the phone also sends contextmenu; only a mouse or keyboard one opens the menu.
   container.addEventListener("contextmenu", (event) => {
-    if (event.target.closest(itemSelector)) event.preventDefault();
+    const item = event.target.closest(itemSelector);
+    if (!item) return;
+    event.preventDefault();
+    if (!press) onHold(item);
   });
 }
