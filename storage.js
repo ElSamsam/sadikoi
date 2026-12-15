@@ -13,6 +13,21 @@ export function saveTasks(tasks) {
   localStorage.setItem(unsyncedKey, "1");
 }
 
+// Order of the dashboard tiles, as category names. Kept on this device only.
+const orderKey = "todo.order";
+
+export function loadOrder() {
+  try {
+    return JSON.parse(localStorage.getItem(orderKey)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOrder(names) {
+  localStorage.setItem(orderKey, JSON.stringify(names));
+}
+
 export function hasUnsyncedChanges() {
   return localStorage.getItem(unsyncedKey) === "1";
 }

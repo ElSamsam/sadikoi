@@ -1,8 +1,9 @@
 import { categories, fallback, suggest } from "./categories.js";
-import { loadTasks, saveTasks } from "./storage.js";
+import { loadTasks, saveTasks, loadOrder, saveOrder } from "./storage.js";
 import { setupBackup } from "./backup.js";
+import { setupReorder } from "./reorder.js";
 
-// Urgent is not a stored category: it gathers every high-importance task.
+// Urgent is not a stored category: it gathers every task marked urgent, whatever its own list.
 const urgent = "Urgent";
 const categoryNames = [...Object.keys(categories), fallback];
 const rank = { high: 0, medium: 1, low: 2 };
@@ -95,6 +96,7 @@ form.addEventListener("submit", (event) => {
     due: data.get("due"),
     notes: data.get("notes").trim(),
     kind: data.get("category") === watch ? data.get("kind") ?? undefined : undefined,
+    urgent: data.get("urgent") === "on",
   };
   // The edited task may be gone if a restore replaced the list; it is then added as new.
   const task = editingId && tasks.find((t) => t.id === editingId);
@@ -121,6 +123,7 @@ function startEdit(task) {
   form.elements.due.value = task.due || "";
   form.elements.notes.value = task.notes || "";
   if (task.kind) form.elements.kind.value = task.kind;
+  form.elements.urgent.checked = Boolean(task.urgent);
   showKindField();
   categoryChosenByUser = true;
   formTitle.textContent = "Edit task";
@@ -205,7 +208,7 @@ function taskOf(element) {
 }
 
 function tasksIn(name) {
-  return tasks.filter((t) => (name === urgent ? t.priority === "high" : t.category === name)).sort(byOrder);
+  return tasks.filter((t) => (name === urgent ? t.urgent : t.category === name)).sort(byOrder);
 }
 
 // Open tasks first, then high to low importance, then by due date (no date last), then oldest first.
@@ -227,16 +230,31 @@ function render() {
   if (failed) return;
   emptyState.hidden = tasks.length > 0;
 
-  const shown = [urgent, ...categoryNames.filter((name) => tasks.some((t) => t.category === name))];
+  const shown = [urgent, ...byTileOrder(categoryNames.filter((name) => tasks.some((t) => t.category === name)))];
   tiles.replaceChildren(...shown.map(tile));
   chips.replaceChildren(...shown.map(chip));
   if (current) renderList();
 }
 
+// The user's own order first; categories never moved keep their place after those.
+function byTileOrder(names) {
+  const order = loadOrder();
+  const position = (name) => (order.includes(name) ? order.indexOf(name) : order.length + categoryNames.indexOf(name));
+  return names.sort((a, b) => position(a) - position(b));
+}
+
+// Lists with no tasks have no tile, so they keep their old position after the moved ones.
+setupReorder(tiles, `.tile:not([data-cat="${urgent}"])`, (moved) => {
+  const names = moved.map((link) => link.dataset.cat);
+  saveOrder([...names, ...loadOrder().filter((name) => !names.includes(name))]);
+  render();
+});
+
 function tile(name) {
   const link = document.querySelector("#tile-template").content.firstElementChild.cloneNode(true);
   link.href = `#list=${encodeURIComponent(name)}`;
   link.dataset.cat = name;
+  link.draggable = false;
   link.querySelector(".count").textContent = openCount(tasksIn(name));
   link.querySelector(".name").textContent = name;
   return link;
@@ -278,8 +296,10 @@ function taskRow(task) {
   // Urgent mixes lists, so each row says where it comes from; Watch rows say their type.
   const from = current === urgent ? task.category : kindNames[task.kind] || "";
   row.querySelector(".from").textContent = from;
+  const tag = row.querySelector(".tag-urgent");
+  tag.hidden = !task.urgent || current === urgent;
   row.querySelector(".due").textContent = task.due;
-  row.querySelector(".meta").hidden = !from && !task.due;
+  row.querySelector(".meta").hidden = tag.hidden && !from && !task.due;
   row.querySelector(".notes").textContent = task.notes || "";
   row.querySelector(".notes").hidden = !task.notes;
   return row;

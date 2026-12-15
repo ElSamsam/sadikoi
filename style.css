@@ -40,6 +40,10 @@ h1 { margin: var(--space-2xs) 0 18px; font-size: 30px; line-height: 1.1; }
   border-radius: var(--radius-card); background: var(--cat-bg); color: var(--cat-ink); text-decoration: none;
 }
 .tile[data-cat="Urgent"] { grid-column: span 2; }
+.tile { -webkit-touch-callout: none; user-select: none; }
+.tile.dragging { position: relative; z-index: var(--z-raised); pointer-events: none; scale: 1.06; box-shadow: 0 12px 30px rgb(0 0 0 / 0.6); }
+.tiles.arranging .tile:not(.dragging, [data-cat="Urgent"]) { animation: wiggle 0.25s ease-in-out infinite alternate; }
+@keyframes wiggle { from { rotate: -1deg; } to { rotate: 1deg; } }
 .tile .count { font-size: 26px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
 .tile .name { font-weight: 650; }
 .fab {
@@ -104,6 +108,8 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
 .level.medium:has(input:checked) { border-color: var(--color-medium); }
 .level.high:has(input:checked) { border-color: var(--color-high); }
 .level.plain::before { content: none; }
+.urgent-toggle:has(input:checked) { border-color: var(--color-high); background: color-mix(in oklab, var(--color-high) 18%, var(--color-paper-2)); }
+.tag-urgent { color: var(--color-high); font-weight: 600; }
 .level.plain:has(input:checked) { border-color: var(--color-ink); }
 
 .filters { display: flex; gap: 6px; margin-top: var(--space-sm); overflow-x: auto; scrollbar-width: none; }

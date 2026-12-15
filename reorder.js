@@ -1,0 +1,87 @@
+// Tap and hold an item, then drag it to a new place among its siblings, like icons on a phone home screen.
+const holdMs = 400;
+const slop = 10; // pixels a finger may drift before the hold counts as a scroll
+
+export function setupReorder(container, itemSelector, onDrop) {
+  let press = null;
+  let suppressClick = false;
+
+  container.addEventListener("pointerdown", (event) => {
+    const item = event.target.closest(itemSelector);
+    if (!item || !event.isPrimary) return;
+    press = { item, x: event.clientX, y: event.clientY, dragging: false, pointerId: event.pointerId };
+    press.timer = setTimeout(startDrag, holdMs);
+  });
+
+  function startDrag() {
+    const rect = press.item.getBoundingClientRect();
+    press.dragging = true;
+    press.grabX = press.x - rect.left;
+    press.grabY = press.y - rect.top;
+    press.item.setPointerCapture(press.pointerId);
+    press.item.classList.add("dragging");
+    container.classList.add("arranging");
+    navigator.vibrate?.(20);
+  }
+
+  container.addEventListener("pointermove", (event) => {
+    if (!press || event.pointerId !== press.pointerId) return;
+    if (!press.dragging) {
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > slop) cancel();
+      return;
+    }
+    // shortcut: scrolls only while the finger moves near an edge; add a timed scroll if long lists need it.
+    if (event.clientY < 80) scrollBy(0, -12);
+    else if (event.clientY > innerHeight - 80) scrollBy(0, 12);
+
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(itemSelector);
+    if (target && target !== press.item && container.contains(target)) {
+      const items = [...container.querySelectorAll(itemSelector)];
+      const after = items.indexOf(target) > items.indexOf(press.item);
+      target[after ? "after" : "before"](press.item);
+    }
+    follow(event);
+  });
+
+  // The dragged item keeps its place in the layout and is shifted under the finger.
+  function follow(event) {
+    press.item.style.transform = "none";
+    const rect = press.item.getBoundingClientRect();
+    press.item.style.transform = `translate(${event.clientX - press.grabX - rect.left}px, ${event.clientY - press.grabY - rect.top}px)`;
+  }
+
+  // Once the hold has started, the page must not scroll under the finger.
+  container.addEventListener("touchmove", (event) => {
+    if (press?.dragging) event.preventDefault();
+  }, { passive: false });
+
+  container.addEventListener("pointerup", finish);
+  container.addEventListener("pointercancel", finish);
+
+  function finish(event) {
+    if (!press || event.pointerId !== press.pointerId) return;
+    if (press.dragging) {
+      press.item.classList.remove("dragging");
+      press.item.style.transform = "";
+      container.classList.remove("arranging");
+      suppressClick = true;
+      onDrop([...container.querySelectorAll(itemSelector)]);
+    }
+    cancel();
+  }
+
+  function cancel() {
+    clearTimeout(press?.timer);
+    press = null;
+  }
+
+  // A hold must not open the item when the finger lifts, nor show the browser's link menu.
+  container.addEventListener("click", (event) => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    event.preventDefault();
+  }, true);
+  container.addEventListener("contextmenu", (event) => {
+    if (event.target.closest(itemSelector)) event.preventDefault();
+  });
+}
