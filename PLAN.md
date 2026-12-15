@@ -1,4 +1,4 @@
-# Todo App: Plan v10
+# Todo App: Plan v11
 
 ## Target
 - Device: Samsung A54 (Android)
@@ -8,7 +8,11 @@
 
 ## Build path
 1. PWA (HTML, CSS, JavaScript, no framework). Hosted as static files on GitHub Pages (public repo, app code only; personal data files never go in the repo). Data in the phone's localStorage for now; IndexedDB when the data outgrows it.
-2. Capacitor wrapper early, for native local notifications and alarms. Set up: Capacitor 9, Android project in android/, `npm run android` copies the app into it, Android Studio installs it on the phone. Needs Node 24 (in ~/.local/node on the school machine). The app keeps its own storage, separate from the browser version; Sync from GitHub brings the tasks across.
+2. Capacitor wrapper early, for native local notifications and alarms. Set up: Capacitor 9, Android project in android/, `npm run android` copies the app into it, Needs Node 24 (in ~/.local/node on the school machine).
+   - The app loads the live site (server.url in capacitor.config.json), so every push reaches the phone: reopen the app or press Update app. Capacitor's docs call server.url "not intended for production"; fine for a personal app installed by hand.
+   - Its storage belongs to the site's address inside the app, separate from the phone browser's; Sync from GitHub brings the tasks across.
+   - Native changes (a new plugin) still need one install from Android Studio (Run with the phone on USB debugging).
+   - Plugins: @capacitor/app, whose native handler makes the back button go to the previous screen instead of closing the app.
 3. Kotlin rewrite later, once the main features are settled.
 
 ## Design
@@ -106,9 +110,10 @@ Eisenhower quadrants from two existing fields: urgent (the Urgent button) and im
 
 ## Screens (built)
 Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has its own address (#, #list=Work, #sync), so the back gesture works. Footer: Last update, the deploy time of the running version.
-1. Dashboard: Urgent tile first and full width, then Today and Matrix, then one tile per list with tasks (and lists the user added). Tap and hold a tile to drag it; hold and release to choose Small (count), Wide (top 3 tasks) or Large (top 6). Order and sizes are kept on this device only. [+] at bottom right opens a menu: New task or New category (name and one of 8 pastel colours).
+1. Dashboard: Urgent tile first and full width, then Today and Matrix, then one tile per list with tasks (and lists the user added). Tap and hold a tile to drag it; hold still for 2 seconds (or right-click) to choose Small (count), Wide (top 3 tasks) or Large (top 6). Order and sizes are kept on this device only. [+] at bottom right opens a menu: New task or New category (name and one of 8 pastel colours).
 2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Books / Films / Series filters.
-3. Sync: passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
+3. Sync: Update app, passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
+- Windows (New task, New category, tile size) close on a tap outside, like Cancel; leaving a screen closes them.
 4. Today and Matrix: see above.
 - New task / Edit: task (with Quick Add), category (suggested), Type (Watch only), Urgent, Plan for, importance; due date and notes folded.
 - Later: Week, editing and deleting categories and keywords, reminders.
@@ -122,6 +127,7 @@ Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has 
 - Slice 1.9 (built): Watch type and filters; Urgent button separate from importance; tap, hold and drag to reorder tiles.
 - Slice 1.10 (built): Last update footer; New category; resizable tiles with task previews; Capacitor 9 Android project.
 - Slice 2 (built): Today with From yesterday and Tomorrow; Quick Add shortcuts; Matrix. Ideas taken from Things 3, Apple Reminders, Microsoft To Do, Todoist and TickTick.
+- Slice 2.1 (built): Android app loads the live site with an Update app button; service worker checks for new files on every load and takes over at once; back button navigates; 2-second hold for tile size; tap outside closes windows.
 
 ## Open items
 - Reminders through Capacitor local notifications (the main reason for the Android app).
