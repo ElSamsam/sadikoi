@@ -1,6 +1,7 @@
 import { categories, customColours, fallback, suggest } from "./categories.js";
 import { loadTasks, saveTasks, loadOrder, saveOrder, loadCategories, saveCategories, loadSizes, saveSizes } from "./storage.js";
 import { setupBackup } from "./backup.js";
+import { setupCalendar } from "./calendar.js";
 import { setupReorder } from "./reorder.js";
 import { parseQuickAdd } from "./quickadd.js";
 
@@ -9,7 +10,7 @@ const urgent = "Urgent";
 const todayList = "Today";
 const matrix = "Matrix";
 // The nav's importance lists gather every task of one importance.
-const levels = { High: "high", Medium: "medium", Low: "low" };
+const levels = { High: "high", Mid: "medium", Low: "low" };
 const smartLists = [urgent, todayList, matrix, ...Object.keys(levels)];
 const rank = { high: 0, medium: 1, low: 2 };
 // Tasks a tile previews at each size; Urgent is always wide, Today starts wide.
@@ -302,7 +303,7 @@ function route() {
   if (list !== current) filter = "";
   current = list;
   const screens = { [todayList]: "day", [matrix]: "matrix" };
-  const screen = current ? screens[current] ?? "list" : hash === "sync" ? "sync" : "home";
+  const screen = current ? screens[current] ?? "list" : ["sync", "calendar"].includes(hash) ? hash : "home";
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== screen;
   // The phone's back button leaves the page, so a window left open would float over the wrong screen.
   for (const open of document.querySelectorAll("dialog[open]")) open.close();
@@ -525,11 +526,13 @@ function taskRow(task, { keep = false } = {}) {
 
 route();
 
-setupBackup(() => tasks, (restored, restoredCategories) => {
+const backup = setupBackup(() => tasks, (restored, restoredCategories) => {
   tasks = restored;
   saveTasks(tasks);
   if (restoredCategories) saveCategories(restoredCategories);
   render();
 });
+
+setupCalendar(backup.readPrivate);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

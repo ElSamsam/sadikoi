@@ -43,6 +43,10 @@ export function saveCategories(list) {
   changed();
 }
 
+// Copy of calendar.json from the backup repo, refreshed when the Calendar opens.
+export const loadCalendar = () => loadSetting("todo.calendar", null);
+export const saveCalendar = (calendar) => saveSetting("todo.calendar", calendar);
+
 // Tile size per category: { Work: "wide" }. Missing means small.
 export const loadSizes = () => loadSetting("todo.sizes", {});
 export const saveSizes = (sizes) => saveSetting("todo.sizes", sizes);

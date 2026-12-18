@@ -219,4 +219,12 @@ export function setupBackup(getTasks, replaceTasks) {
 
   showSettings();
   syncSoon();
+
+  // Reads another file from the backup repository, such as calendar.json.
+  return {
+    async readPrivate(path) {
+      const { settings, token } = await githubAccess();
+      return readFile({ ...settings, path }, token);
+    },
+  };
 }
