@@ -33,7 +33,7 @@ h1 { margin: var(--space-2xs) 0 18px; font-size: 30px; line-height: 1.1; }
 .cal-head .icon-link { cursor: pointer; font-size: var(--text-lg); }
 .weekdays, .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .weekdays span { padding-bottom: 4px; text-align: center; font-size: var(--text-xs); color: var(--color-muted); }
-.day { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.day { aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; font-family: inherit; cursor: pointer; font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .day.work, .legend .work { --day-bg: #CDEFDC; --day-ink: #15442B; }
 .day.school, .legend .school { --day-bg: #B9CCF7; --day-ink: #142A5E; }
 .day.holiday, .legend .holiday { --day-bg: #DED3F5; --day-ink: #35226A; }

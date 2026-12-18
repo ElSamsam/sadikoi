@@ -533,6 +533,6 @@ const backup = setupBackup(() => tasks, (restored, restoredCategories) => {
   render();
 });
 
-setupCalendar(backup.readPrivate);
+setupCalendar(backup.readPrivate, backup.writePrivate);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

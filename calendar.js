@@ -7,19 +7,25 @@ const grid = document.querySelector("#month");
 const monthName = document.querySelector("#month-name");
 const summary = document.querySelector("#calendar-summary");
 const help = document.querySelector("#calendar-help");
+const dayDialog = document.querySelector("#day-dialog");
+// Lists in calendar.json that set a day's kind; a weekday in none of them is a work day.
+const lists = { holiday: "holidays", school: "school", work: "work", off: "off" };
 
 const iso = (date) => date.toLocaleDateString("sv-SE");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// "" for weekends and days outside the contract; otherwise holiday, school or work.
+// "" for days off, weekends and days outside the contract; otherwise holiday, school or work.
 function kindOf(date, calendar) {
   const day = iso(date);
-  if (!calendar || day < calendar.start || day > calendar.end || date.getDay() % 6 === 0) return "";
-  if (calendar.holidays.includes(day)) return "holiday";
-  return calendar.school.includes(day) ? "school" : "work";
+  if (!calendar || day < calendar.start || day > calendar.end) return "";
+  const set = Object.keys(lists).find((kind) => calendar[lists[kind]]?.includes(day));
+  if (set) return set === "off" ? "" : set;
+  return date.getDay() % 6 === 0 ? "" : "work";
 }
 
-export function setupCalendar(readPrivate) {
+export function setupCalendar(readPrivate, writePrivate) {
+  // GitHub version of calendar.json last read or written, so a save never overwrites an edit made elsewhere.
+  let sha;
   const shown = new Date();
   shown.setDate(1);
 
@@ -33,10 +39,13 @@ export function setupCalendar(readPrivate) {
     for (const date = new Date(shown); date.getMonth() === shown.getMonth(); date.setDate(date.getDate() + 1)) {
       const kind = kindOf(date, calendar);
       if (kind in count) count[kind]++;
-      const cell = document.createElement("span");
+      const cell = document.createElement("button");
+      cell.type = "button";
       cell.className = `day ${kind}`;
+      cell.dataset.day = iso(date);
       cell.textContent = date.getDate();
-      if (kind) cell.title = kind;
+      cell.setAttribute("aria-label", `${date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}: ${kind || "off"}`);
+      cell.disabled = !calendar || iso(date) < calendar.start || iso(date) > calendar.end;
       if (iso(date) === today) cell.setAttribute("aria-current", "date");
       cells.push(cell);
     }
@@ -54,6 +63,7 @@ export function setupCalendar(readPrivate) {
       const file = await readPrivate(path);
       if (file === null) throw new Error(`No ${path} in the backup repository.`);
       saveCalendar(JSON.parse(file.text));
+      sha = file.sha;
       help.textContent = "";
       render();
     } catch (error) {
@@ -67,6 +77,36 @@ export function setupCalendar(readPrivate) {
       render();
     });
   }
+  grid.addEventListener("click", (event) => {
+    const day = event.target.closest(".day")?.dataset.day;
+    if (!day) return;
+    dayDialog.dataset.day = day;
+    dayDialog.querySelector("h2").textContent = new Date(`${day}T00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    dayDialog.returnValue = "";
+    dayDialog.showModal();
+  });
+
+  // Moves the day into the chosen list, then writes calendar.json back to GitHub.
+  dayDialog.addEventListener("close", async () => {
+    const kind = dayDialog.returnValue;
+    const calendar = loadCalendar();
+    if (!(kind in lists) || !calendar) return;
+    const day = dayDialog.dataset.day;
+    for (const name of Object.values(lists)) calendar[name] = (calendar[name] ?? []).filter((d) => d !== day);
+    calendar[lists[kind]].push(day);
+    calendar[lists[kind]].sort();
+    saveCalendar(calendar);
+    render();
+    help.textContent = "Saving to GitHub...";
+    try {
+      if (!sha) throw new Error("The calendar was not loaded from GitHub yet. Open it online, then edit again.");
+      sha = await writePrivate(path, JSON.stringify(calendar, null, 1), sha);
+      help.textContent = "Saved.";
+    } catch (error) {
+      help.textContent = `Saved on this device only. ${error.message}`;
+    }
+  });
+
   const onCalendar = () => location.hash === "#calendar" && refresh();
   addEventListener("hashchange", onCalendar);
   onCalendar();

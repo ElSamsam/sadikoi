@@ -226,5 +226,10 @@ export function setupBackup(getTasks, replaceTasks) {
       const { settings, token } = await githubAccess();
       return readFile({ ...settings, path }, token);
     },
+    // Returns the new sha; GitHub refuses the write if sha is no longer the file's latest version.
+    async writePrivate(path, text, sha) {
+      const { settings, token } = await githubAccess();
+      return writeFile({ ...settings, path }, token, text, sha);
+    },
   };
 }

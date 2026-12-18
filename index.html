@@ -96,6 +96,7 @@
       <div class="weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
       <div class="month" id="month"></div>
       <div class="legend"><span class="work">Work</span><span class="school">School</span><span class="holiday">Holiday</span></div>
+      <p class="help">Tap a day to change it.</p>
       <p class="summary" id="calendar-summary" hidden></p>
       <p class="help" id="calendar-help" aria-live="polite"></p>
     </section>
@@ -173,6 +174,19 @@
     </form>
   </dialog>
 
+  <dialog closedby="any" id="day-dialog" aria-labelledby="day-dialog-title">
+    <form method="dialog">
+      <h2 id="day-dialog-title">Day</h2>
+      <div class="actions">
+        <button class="btn" value="work">Work</button>
+        <button class="btn" value="school">School</button>
+        <button class="btn" value="holiday">Holiday</button>
+        <button class="btn" value="off">Day off</button>
+        <button class="btn quiet" value="">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog closedby="any" id="category-dialog" aria-labelledby="category-title">
     <form id="category-form" novalidate>
       <h2 id="category-title">New category</h2>
@@ -235,7 +249,7 @@
           <legend>Importance</legend>
           <div class="levels">
             <label class="level low"><input type="radio" name="priority" value="low">Low</label>
-            <label class="level medium"><input type="radio" name="priority" value="medium" checked>Medium</label>
+            <label class="level medium"><input type="radio" name="priority" value="medium" checked>Mid</label>
             <label class="level high"><input type="radio" name="priority" value="high">High</label>
           </div>
         </fieldset>
