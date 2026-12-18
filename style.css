@@ -121,6 +121,7 @@ legend { padding: 0; margin-bottom: 6px; }
 label, legend { font-size: var(--text-sm); color: var(--color-muted); }
 .help { min-height: 1.4em; margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
 .help.is-error { color: var(--color-error); }
+.help.intro { margin-bottom: var(--space-md); }
 
 input:not([type="checkbox"], [type="radio"]), select, textarea {
   width: 100%; min-height: 52px; padding: 0 14px;

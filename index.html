@@ -103,19 +103,11 @@
 
     <section class="view" id="sync" aria-labelledby="sync-title" hidden>
       <h1 id="sync-title">Sync</h1>
-      <div class="actions">
-        <button class="btn" type="button" id="update-app">Update app</button>
-        <p class="help" id="update-help" aria-live="polite"></p>
-      </div>
+      <p class="help intro">Changes sync to GitHub on their own. The last change made on any device wins.</p>
       <fieldset id="backup-fields">
         <div class="field">
           <label for="passphrase">Passphrase</label>
           <input id="passphrase" type="password" autocomplete="off" aria-describedby="backup-help">
-        </div>
-        <div class="actions">
-          <button class="btn primary" type="button" id="sync-github">Sync from GitHub</button>
-          <button class="btn" type="button" id="push-github">Back up to GitHub</button>
-          <button class="btn quiet" type="button" id="pull-github">Restore from GitHub</button>
         </div>
         <p class="help" id="backup-help" aria-live="polite"></p>
 
@@ -170,6 +162,29 @@
         <button class="btn" value="wide">Wide: top 3 tasks</button>
         <button class="btn" value="large">Large: top 6 tasks</button>
         <button class="btn quiet" value="">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog closedby="any" id="updated-dialog" aria-labelledby="updated-title">
+    <form method="dialog">
+      <h2 id="updated-title">App updated</h2>
+      <p>You are on the version from <time id="updated-when"></time>.</p>
+      <div class="actions"><button class="btn primary">OK</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="unlock-dialog" aria-labelledby="unlock-title">
+    <form id="unlock-form">
+      <h2 id="unlock-title">Passphrase</h2>
+      <div class="field">
+        <label for="unlock-passphrase">Type your passphrase once to sync this device.</label>
+        <input id="unlock-passphrase" type="password" autocomplete="current-password" aria-describedby="unlock-help" required>
+        <p class="help" id="unlock-help" aria-live="polite"></p>
+      </div>
+      <div class="actions">
+        <button class="btn primary">Unlock</button>
+        <button class="btn quiet" type="button" id="unlock-later">Later</button>
       </div>
     </form>
   </dialog>

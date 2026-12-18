@@ -65,9 +65,24 @@ document.querySelector("#today").textContent = new Date().toLocaleDateString("en
 });
 
 // Deploy time of the running version: GitHub Pages stamps every file with it.
-document.querySelector("#last-update").textContent = new Date(document.lastModified)
+const deployed = new Date(document.lastModified);
+const deployedText = deployed
   .toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })
   .replace(",", "");
+document.querySelector("#last-update").textContent = deployedText;
+
+// Loading the page already fetches the newest files; an app resumed from the background reloads when a newer version is online.
+async function reloadIfUpdated() {
+  if (document.visibilityState !== "visible" || document.querySelector("dialog[open]")) return;
+  try {
+    const response = await fetch("index.html", { method: "HEAD", cache: "no-cache" });
+    const modified = response.headers.get("last-modified");
+    if (modified && new Date(modified) > deployed) location.reload();
+  } catch {
+    // Offline: keep the running version.
+  }
+}
+document.addEventListener("visibilitychange", reloadIfUpdated);
 
 // Local date as YYYY-MM-DD, days from today; the Swedish format is exactly that.
 function isoDate(offset = 0) {
@@ -227,18 +242,6 @@ filters.addEventListener("click", (event) => {
 });
 
 document.querySelector("#reload").addEventListener("click", () => location.reload());
-
-// Fetches the newest version from GitHub Pages; tasks stay, they live on the device.
-document.querySelector("#update-app").addEventListener("click", async () => {
-  const help = document.querySelector("#update-help");
-  help.textContent = "Checking for a new version...";
-  try {
-    await (await navigator.serviceWorker?.getRegistration())?.update();
-    location.reload();
-  } catch {
-    help.textContent = "Could not reach GitHub Pages. Check the connection.";
-  }
-});
 
 // Adds tasks from a JSON file; tasks whose id is already saved are skipped.
 document.querySelector("#import-file").addEventListener("change", async (event) => {
@@ -534,5 +537,13 @@ const backup = setupBackup(() => tasks, (restored, restoredCategories) => {
 });
 
 setupCalendar(backup.readPrivate, backup.writePrivate);
+
+// Tells the user once when a new version has loaded.
+const seenVersion = localStorage.getItem("todo.version");
+localStorage.setItem("todo.version", document.lastModified);
+if (seenVersion && seenVersion !== document.lastModified) {
+  document.querySelector("#updated-when").textContent = deployedText;
+  document.querySelector("#updated-dialog").showModal();
+}
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

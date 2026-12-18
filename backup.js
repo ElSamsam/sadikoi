@@ -78,8 +78,7 @@ export function setupBackup(getTasks, replaceTasks) {
     return JSON.stringify({ version: 1, saved: new Date().toISOString(), tasks, categories: loadCategories() });
   }
 
-  // Returns true if the tasks were replaced. ask=false skips the confirmation.
-  async function restoreFrom(blob, ask = true) {
+  async function openBackup(blob) {
     const passphrase = await passphraseFor(false);
     let text;
     try {
@@ -89,15 +88,7 @@ export function setupBackup(getTasks, replaceTasks) {
     }
     const backup = JSON.parse(text);
     if (!Array.isArray(backup.tasks)) throw new Error("This backup holds no task list.");
-    const current = getTasks() ?? [];
-    if (ask && !confirm(`Replace the ${current.length} tasks on this device with the ${backup.tasks.length} tasks in the backup? Changes here that were not backed up will be lost.`)) {
-      say("Restore cancelled.");
-      return false;
-    }
-    // Backups made before categories were synced hold none; this device then keeps its own.
-    replaceTasks(backup.tasks, backup.categories);
-    say(`Restored ${backup.tasks.length} tasks.`);
-    return true;
+    return backup;
   }
 
   async function githubAccess() {
@@ -126,7 +117,10 @@ export function setupBackup(getTasks, replaceTasks) {
 
   restoreInput.addEventListener("change", () => run(async () => {
     try {
-      await restoreFrom(await restoreInput.files[0].text());
+      const backup = await openBackup(await restoreInput.files[0].text());
+      if (!confirm(`Replace the ${getTasks()?.length ?? 0} tasks on this device with the ${backup.tasks.length} tasks in the file? They will also replace the ones on GitHub.`)) return say("Restore cancelled.");
+      replaceTasks(backup.tasks, backup.categories);
+      say(`Restored ${backup.tasks.length} tasks.`);
     } finally {
       restoreInput.value = "";
     }
@@ -151,58 +145,33 @@ export function setupBackup(getTasks, replaceTasks) {
     say("GitHub settings saved.");
   }));
 
-  document.querySelector("#push-github").addEventListener("click", () => run(async () => {
-    await passphraseFor(true);
-    const { settings, token, passphrase } = await githubAccess();
-    const blob = await encrypt(snapshot(), passphrase);
-    const existing = await readFile(settings, token);
-    if (existing && existing.sha !== settings.sha
-      && !confirm("The GitHub backup was written by another device since this one last synced. Overwrite it with the tasks on this device?")) {
-      say("Backup cancelled. Press Sync first to get the newer tasks.");
-      return;
-    }
-    saveSyncedSha(await writeFile(settings, token, blob, existing?.sha));
-    say("Backup sent to GitHub.");
-  }));
-
-  // Replaces local tasks only when GitHub holds a version this device has not seen.
-  document.querySelector("#sync-github").addEventListener("click", () => run(async () => {
-    const { settings, token } = await githubAccess();
-    const file = await readFile(settings, token);
-    if (file === null) throw new Error("No backup on GitHub yet. Press Back up to GitHub on the device that has your tasks.");
-    if (file.sha === settings.sha) {
-      say(hasUnsyncedChanges() ? "GitHub has nothing newer. This device has changes to back up." : "Already up to date.");
-      return;
-    }
-    // Never synced, or local changes not backed up: ask before replacing.
-    const ask = !settings.sha || hasUnsyncedChanges();
-    if (await restoreFrom(file.text, ask)) saveSyncedSha(file.sha);
-  }));
-
-  document.querySelector("#pull-github").addEventListener("click", () => run(async () => {
-    const { settings, token } = await githubAccess();
-    const file = await readFile(settings, token);
-    if (file === null) throw new Error("No backup found in that repository at that path.");
-    if (await restoreFrom(file.text)) saveSyncedSha(file.sha);
-  }));
-
-  // Sends this device's changes, or takes GitHub's when only GitHub changed. Never overwrites changes on both sides.
+  // The last change wins: this device's unsent changes overwrite GitHub; otherwise a newer GitHub version replaces this device's.
   async function autoSync() {
     const saved = loadSettings();
     if (!saved.repo || !saved.token || !(await loadKey()) || getTasks() === null) return;
     await run(async () => {
       const { settings, token, passphrase } = await githubAccess();
       const file = await readFile(settings, token);
-      if (file && file.sha !== settings.sha) {
-        if (hasUnsyncedChanges()) throw new Error("This device and GitHub both changed. Press Sync to take GitHub's tasks, or Back up to keep this device's.");
-        await restoreFrom(file.text, false);
-        saveSyncedSha(file.sha);
-        return;
+      if (file && !settings.sha) {
+        // First sync on this device: keep tasks from both sides, so nothing typed before setup is lost.
+        const backup = await openBackup(file.text);
+        const known = new Set(backup.tasks.map((t) => t.id));
+        replaceTasks([...backup.tasks, ...getTasks().filter((t) => !known.has(t.id))], backup.categories);
+        saveSyncedSha(file.sha, false);
       }
-      if (!hasUnsyncedChanges()) return say("Up to date.");
-      const sent = content();
-      saveSyncedSha(await writeFile(settings, token, await encrypt(snapshot(), passphrase), file?.sha), content() === sent);
-      say("Backed up to GitHub.");
+      if (hasUnsyncedChanges()) {
+        const sent = content();
+        saveSyncedSha(await writeFile(settings, token, await encrypt(snapshot(), passphrase), file?.sha), content() === sent);
+        return say("Backed up to GitHub.");
+      }
+      if (file && file.sha !== settings.sha) {
+        // Backups made before categories were synced hold none; this device then keeps its own.
+        const backup = await openBackup(file.text);
+        replaceTasks(backup.tasks, backup.categories);
+        saveSyncedSha(file.sha);
+        return say("Updated from GitHub.");
+      }
+      say("Up to date.");
     });
   }
 
@@ -220,16 +189,40 @@ export function setupBackup(getTasks, replaceTasks) {
   showSettings();
   syncSoon();
 
+  // Asks for the passphrase at startup when GitHub is set up but this device has not saved it yet.
+  const unlockDialog = document.querySelector("#unlock-dialog");
+  const unlockInput = document.querySelector("#unlock-passphrase");
+  const unlockHelp = document.querySelector("#unlock-help");
+  loadKey().then((key) => {
+    const settings = loadSettings();
+    if (!key && settings.repo && settings.token) unlockDialog.showModal();
+  });
+  document.querySelector("#unlock-later").addEventListener("click", () => unlockDialog.close());
+  document.querySelector("#unlock-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    passphraseInput.value = unlockInput.value;
+    try {
+      await githubAccess();
+      unlockDialog.close();
+      syncSoon();
+    } catch (error) {
+      passphraseInput.value = "";
+      unlockHelp.textContent = error.message;
+      unlockHelp.classList.add("is-error");
+    }
+  });
+
   // Reads another file from the backup repository, such as calendar.json.
   return {
     async readPrivate(path) {
       const { settings, token } = await githubAccess();
       return readFile({ ...settings, path }, token);
     },
-    // Returns the new sha; GitHub refuses the write if sha is no longer the file's latest version.
-    async writePrivate(path, text, sha) {
+    // Overwrites the file, whatever version is on GitHub: the last change wins.
+    async writePrivate(path, text) {
       const { settings, token } = await githubAccess();
-      return writeFile({ ...settings, path }, token, text, sha);
+      const file = await readFile({ ...settings, path }, token);
+      return writeFile({ ...settings, path }, token, text, file?.sha);
     },
   };
 }

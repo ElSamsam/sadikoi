@@ -24,8 +24,24 @@ function kindOf(date, calendar) {
 }
 
 export function setupCalendar(readPrivate, writePrivate) {
-  // GitHub version of calendar.json last read or written, so a save never overwrites an edit made elsewhere.
-  let sha;
+  // One upload at a time, so two quick edits never race for the same file version.
+  let queue = Promise.resolve();
+
+  // Sends the device's copy; pending marks it as not on GitHub yet, so opening the Calendar does not replace it.
+  function upload() {
+    queue = queue.then(async () => {
+      const calendar = loadCalendar();
+      help.textContent = "Saving to GitHub...";
+      try {
+        await writePrivate(path, JSON.stringify({ ...calendar, pending: undefined }, null, 1));
+        if (JSON.stringify(loadCalendar()) === JSON.stringify(calendar)) saveCalendar({ ...calendar, pending: undefined });
+        help.textContent = "Saved.";
+      } catch (error) {
+        help.textContent = `Saved on this device; it goes to GitHub next time. ${error.message}`;
+      }
+    });
+    return queue;
+  }
   const shown = new Date();
   shown.setDate(1);
 
@@ -56,14 +72,14 @@ export function setupCalendar(readPrivate, writePrivate) {
       + (next ? ` Next school day: ${new Date(`${next}T00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}.` : "");
   }
 
-  // Shows the saved copy at once, then the newest one from GitHub.
+  // Shows the saved copy at once, then sends it if it has unsent edits, else takes the newest one from GitHub.
   async function refresh() {
     render();
+    if (loadCalendar()?.pending) return upload();
     try {
       const file = await readPrivate(path);
       if (file === null) throw new Error(`No ${path} in the backup repository.`);
       saveCalendar(JSON.parse(file.text));
-      sha = file.sha;
       help.textContent = "";
       render();
     } catch (error) {
@@ -86,7 +102,7 @@ export function setupCalendar(readPrivate, writePrivate) {
     dayDialog.showModal();
   });
 
-  // Moves the day into the chosen list, then writes calendar.json back to GitHub.
+  // Moves the day into the chosen list, then writes calendar.json back to GitHub, over any other version.
   dayDialog.addEventListener("close", async () => {
     const kind = dayDialog.returnValue;
     const calendar = loadCalendar();
@@ -95,16 +111,9 @@ export function setupCalendar(readPrivate, writePrivate) {
     for (const name of Object.values(lists)) calendar[name] = (calendar[name] ?? []).filter((d) => d !== day);
     calendar[lists[kind]].push(day);
     calendar[lists[kind]].sort();
-    saveCalendar(calendar);
+    saveCalendar({ ...calendar, pending: true });
     render();
-    help.textContent = "Saving to GitHub...";
-    try {
-      if (!sha) throw new Error("The calendar was not loaded from GitHub yet. Open it online, then edit again.");
-      sha = await writePrivate(path, JSON.stringify(calendar, null, 1), sha);
-      help.textContent = "Saved.";
-    } catch (error) {
-      help.textContent = `Saved on this device only. ${error.message}`;
-    }
+    upload();
   });
 
   const onCalendar = () => location.hash === "#calendar" && refresh();
