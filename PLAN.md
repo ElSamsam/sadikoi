@@ -1,4 +1,4 @@
-# Todo App: Plan v13
+# Todo App: Plan v14
 
 ## Target
 - Device: Samsung A54 (Android)
@@ -9,8 +9,8 @@
 ## Build path
 1. PWA (HTML, CSS, JavaScript, no framework). Hosted as static files on GitHub Pages (public repo, app code only; personal data files never go in the repo). Data in the phone's localStorage for now; IndexedDB when the data outgrows it.
 2. Capacitor wrapper early, for native local notifications and alarms. Set up: Capacitor 9, Android project in android/, `npm run android` copies the app into it, Needs Node 24 (in ~/.local/node on the school machine).
-   - The app loads the live site (server.url in capacitor.config.json), so every push reaches the phone: reopen the app or press Update app. Capacitor's docs call server.url "not intended for production"; fine for a personal app installed by hand.
-   - Its storage belongs to the site's address inside the app, separate from the phone browser's; Sync from GitHub brings the tasks across.
+   - The app loads the live site (server.url in capacitor.config.json), so every push reaches the phone on its own: opening the app loads the newest files, and coming back to it reloads when a newer version is online. A popup says when the app was updated. Capacitor's docs call server.url "not intended for production"; fine for a personal app installed by hand.
+   - Its storage belongs to the site's address inside the app, separate from the phone browser's; the automatic sync brings the tasks across.
    - Native changes (a new plugin) still need one install from Android Studio (Run with the phone on USB debugging).
    - Plugins: @capacitor/app, whose native handler makes the back button go to the previous screen instead of closing the app.
 3. Kotlin rewrite later, once the main features are settled.
@@ -100,11 +100,13 @@ Eisenhower quadrants from two existing fields: urgent (the Urgent button) and im
 - Encrypted backup, all on the phone:
   - Cipher: AES-256-GCM. Key: PBKDF2-SHA256, 600,000 rounds, random salt and nonce per backup.
   - File: JSON with version, rounds, salt, nonce and the encrypted block.
-  - Passphrase: at least 12 characters, typed once per device. Kept as a non-extractable WebCrypto key in IndexedDB: the app can use it, no script can read it back.
+  - Passphrase: at least 12 characters, typed once per device in a prompt shown at startup until it is saved. Kept as a non-extractable WebCrypto key in IndexedDB: the app can use it, no script can read it back.
 - Export and restore through an encrypted file.
-- GitHub backup: "Back up to GitHub" encrypts and writes one file to a private repo through the contents API. "Restore from GitHub" downloads, decrypts and replaces the local tasks after a confirmation.
+- GitHub backup: one encrypted file in a private repo, written and read through the contents API. No manual buttons.
   - Token: fine-grained, one repository, Contents read and write, 90-day expiry. Stored on the phone encrypted with the passphrase.
-  - Auto sync: 1.5 seconds after any change to tasks or categories, and when the app opens or comes back to the front. Pushes when only this device changed, pulls when only GitHub changed, and stops with a message when both changed.
+  - Auto sync: 1.5 seconds after any change to tasks or categories, at startup, and when the app comes back to the front.
+  - The last change wins: a device with unsent changes overwrites GitHub; an unchanged device takes a newer GitHub version. A device's first sync keeps tasks from both sides, then uploads them.
+  - calendar.json follows the same rule: an edit overwrites GitHub, and an edit made offline is sent the next time the Calendar opens.
   - The backup holds tasks and added categories; older backups without categories leave the device's own.
 - A content security policy limits connections to the app's own address and api.github.com.
 - The service worker caches only the app's own files; GitHub calls pass through.
@@ -116,7 +118,7 @@ Top nav: home button, High / Mid / Low chips (each lists every task of that impo
 1. Dashboard: Urgent tile first and full width, then Today and Matrix, then one tile per list with tasks (and lists the user added). Tap and hold a tile to drag it; hold still for 2 seconds (or right-click) to choose Small (count), Wide (top 3 tasks) or Large (top 6). Order and sizes are kept on this device only. [+] at bottom right opens a menu: New task or New category (name and one of 8 pastel colours).
 2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Book / Film / Series filters; High, Mid and Low filter by list or Watch type.
 3. Calendar: one month at a time, Monday first; work days green, school days blue, holidays lilac, today outlined; counts for the month and the next school day. Dates come from calendar.json in the private backup repo (start, end, school dates, holidays), read with the GitHub token and kept on the device.
-4. Sync: Update app, passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
+4. Sync: passphrase; GitHub settings, encrypted file and import folded underneath. Calendar days are edited by tapping them: Work, School, Holiday or Day off.
 - Windows (New task, New category, tile size) close on a tap outside, like Cancel; leaving a screen closes them.
 5. Today and Matrix: see above.
 - New task / Edit: task (with Quick Add), category (suggested), Type (Watch only), Urgent, Plan for, importance; due date and notes folded.
@@ -135,11 +137,12 @@ Top nav: home button, High / Mid / Low chips (each lists every task of that impo
 - Slice 2.2 (built): automatic sync on every change and on opening; categories in the backup; passphrase typed once and kept as a non-extractable key; nav with home button and importance chips.
 - Slice 2.3 (built): High, Mid and Low lists filter by the lists and Watch types their tasks have; Watch keeps its type filters.
 - Slice 2.4 (built): Calendar of the work-study contract (18 Dec 2026 to 7 Sep 2028) from calendar.json in the private repo; nav chips renamed High / Mid / Low.
+- Slice 2.5 (built): calendar days editable; last-change-wins sync with no manual buttons; App updated popup; passphrase prompt at startup; automatic update on resume.
 
 ## Open items
 - Reminders through Capacitor local notifications (the main reason for the Android app).
 - Set a type on the 46 imported Watch items.
 - Tile order and tile sizes are not part of the backup, so each device keeps its own; a list a restored task names still shows, in grey.
 - Backup reminder banner.
-- Merging two devices' changes (needs an edit date on each task).
+- Merging two devices' changes task by task (needs an edit date on each task); today the last device to sync replaces the other's whole list.
 - Capacitor setup steps.
