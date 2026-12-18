@@ -113,7 +113,7 @@ Eisenhower quadrants from two existing fields: urgent (the Urgent button) and im
 ## Screens (built)
 Top nav: home button, High / Medium / Low chips (each lists every task of that importance across lists), sync button. Each screen has its own address (#, #list=Work, #list=High, #sync), so the back gesture works. Footer: Last update, the deploy time of the running version.
 1. Dashboard: Urgent tile first and full width, then Today and Matrix, then one tile per list with tasks (and lists the user added). Tap and hold a tile to drag it; hold still for 2 seconds (or right-click) to choose Small (count), Wide (top 3 tasks) or Large (top 6). Order and sizes are kept on this device only. [+] at bottom right opens a menu: New task or New category (name and one of 8 pastel colours).
-2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Books / Films / Series filters.
+2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Book / Film / Series filters; High, Medium and Low filter by list or Watch type.
 3. Sync: Update app, passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
 - Windows (New task, New category, tile size) close on a tap outside, like Cancel; leaving a screen closes them.
 4. Today and Matrix: see above.
@@ -131,6 +131,7 @@ Top nav: home button, High / Medium / Low chips (each lists every task of that i
 - Slice 2 (built): Today with From yesterday and Tomorrow; Quick Add shortcuts; Matrix. Ideas taken from Things 3, Apple Reminders, Microsoft To Do, Todoist and TickTick.
 - Slice 2.1 (built): Android app loads the live site with an Update app button; service worker checks for new files on every load and takes over at once; back button navigates; 2-second hold for tile size; tap outside closes windows.
 - Slice 2.2 (built): automatic sync on every change and on opening; categories in the backup; passphrase typed once and kept as a non-extractable key; nav with home button and importance chips.
+- Slice 2.3 (built): High, Medium and Low lists filter by the lists and Watch types their tasks have; Watch keeps its type filters.
 
 ## Open items
 - Reminders through Capacitor local notifications (the main reason for the Android app).
