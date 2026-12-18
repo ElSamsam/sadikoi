@@ -1,4 +1,4 @@
-# Todo App: Plan v11
+# Todo App: Plan v12
 
 ## Target
 - Device: Samsung A54 (Android)
@@ -29,8 +29,9 @@
 - reorder.js: tap, hold and drag to reorder dashboard tiles; hold and release to resize
 - quickadd.js: shortcuts typed in a task title (tested by quickadd.test.mjs, run with node)
 - categories.js: categories, keywords, suggestion
-- storage.js: load and save tasks
+- storage.js: load and save tasks; each save of tasks or categories starts an automatic sync
 - crypto.js: passphrase encryption (PBKDF2-SHA256, AES-256-GCM)
+- keystore.js: keeps the passphrase in IndexedDB as a non-extractable key
 - github.js: read and write one file in a repo through the GitHub contents API
 - backup.js: Backup section behaviour
 - style.css, tokens.css, base.css: look
@@ -93,23 +94,24 @@ Eisenhower quadrants from two existing fields: urgent (the Urgent button) and im
 - Recurring weekly routines.
 
 ## Data and backup (built)
-- Tasks live in the phone's localStorage.
+- Tasks and categories live in the phone's localStorage.
 - Import from a plain JSON file. Tasks whose id is already saved are skipped.
 - Encrypted backup, all on the phone:
   - Cipher: AES-256-GCM. Key: PBKDF2-SHA256, 600,000 rounds, random salt and nonce per backup.
   - File: JSON with version, rounds, salt, nonce and the encrypted block.
-  - Passphrase: at least 12 characters, typed twice for a backup, never stored.
+  - Passphrase: at least 12 characters, typed once per device. Kept as a non-extractable WebCrypto key in IndexedDB: the app can use it, no script can read it back.
 - Export and restore through an encrypted file.
 - GitHub backup: "Back up to GitHub" encrypts and writes one file to a private repo through the contents API. "Restore from GitHub" downloads, decrypts and replaces the local tasks after a confirmation.
   - Token: fine-grained, one repository, Contents read and write, 90-day expiry. Stored on the phone encrypted with the passphrase.
-  - Push runs only when the user taps the button.
+  - Auto sync: 1.5 seconds after any change to tasks or categories, and when the app opens or comes back to the front. Pushes when only this device changed, pulls when only GitHub changed, and stops with a message when both changed.
+  - The backup holds tasks and added categories; older backups without categories leave the device's own.
 - A content security policy limits connections to the app's own address and api.github.com.
 - The service worker caches only the app's own files; GitHub calls pass through.
-- A backup is a snapshot: restore replaces local tasks.
+- A backup is a snapshot: restore replaces local tasks (and categories, when the backup has them).
 - Backup reminder banner (not built).
 
 ## Screens (built)
-Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has its own address (#, #list=Work, #sync), so the back gesture works. Footer: Last update, the deploy time of the running version.
+Top nav: home button, High / Medium / Low chips (each lists every task of that importance across lists), sync button. Each screen has its own address (#, #list=Work, #list=High, #sync), so the back gesture works. Footer: Last update, the deploy time of the running version.
 1. Dashboard: Urgent tile first and full width, then Today and Matrix, then one tile per list with tasks (and lists the user added). Tap and hold a tile to drag it; hold still for 2 seconds (or right-click) to choose Small (count), Wide (top 3 tasks) or Large (top 6). Order and sizes are kept on this device only. [+] at bottom right opens a menu: New task or New category (name and one of 8 pastel colours).
 2. List: tasks sorted open first, then by importance, due date, age. Rows show Edit and Delete; the Urgent list names each task's own list. Watch has All / Books / Films / Series filters.
 3. Sync: Update app, passphrase, Sync from GitHub, Back up, Restore; GitHub settings, encrypted file and import folded underneath.
@@ -128,11 +130,12 @@ Top nav: S (dashboard), a scrolling chip per list, sync button. Each screen has 
 - Slice 1.10 (built): Last update footer; New category; resizable tiles with task previews; Capacitor 9 Android project.
 - Slice 2 (built): Today with From yesterday and Tomorrow; Quick Add shortcuts; Matrix. Ideas taken from Things 3, Apple Reminders, Microsoft To Do, Todoist and TickTick.
 - Slice 2.1 (built): Android app loads the live site with an Update app button; service worker checks for new files on every load and takes over at once; back button navigates; 2-second hold for tile size; tap outside closes windows.
+- Slice 2.2 (built): automatic sync on every change and on opening; categories in the backup; passphrase typed once and kept as a non-extractable key; nav with home button and importance chips.
 
 ## Open items
 - Reminders through Capacitor local notifications (the main reason for the Android app).
 - Set a type on the 46 imported Watch items.
-- Tile order, tile sizes and added categories are not part of the backup, so each device keeps its own; a list a restored task names still shows, in grey.
+- Tile order and tile sizes are not part of the backup, so each device keeps its own; a list a restored task names still shows, in grey.
 - Backup reminder banner.
 - Merging two devices' changes (needs an edit date on each task).
 - Capacitor setup steps.
