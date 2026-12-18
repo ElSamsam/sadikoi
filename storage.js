@@ -8,12 +8,18 @@ export function loadTasks() {
   return saved === null ? [] : JSON.parse(saved);
 }
 
-export function saveTasks(tasks) {
-  localStorage.setItem(key, JSON.stringify(tasks));
+// Tasks and categories go into the backup, so saving either marks the device unsynced and starts an automatic sync.
+function changed() {
   localStorage.setItem(unsyncedKey, "1");
+  dispatchEvent(new Event("todo-changed"));
 }
 
-// Dashboard settings below are kept on this device only; a damaged value falls back to the default.
+export function saveTasks(tasks) {
+  localStorage.setItem(key, JSON.stringify(tasks));
+  changed();
+}
+
+// Settings below are kept on this device only, except categories; a damaged value falls back to the default.
 function loadSetting(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -32,7 +38,10 @@ export const saveOrder = (names) => saveSetting("todo.order", names);
 
 // Categories the user added: [{ name, bg, ink }].
 export const loadCategories = () => loadSetting("todo.categories", []);
-export const saveCategories = (list) => saveSetting("todo.categories", list);
+export function saveCategories(list) {
+  saveSetting("todo.categories", list);
+  changed();
+}
 
 // Tile size per category: { Work: "wide" }. Missing means small.
 export const loadSizes = () => loadSetting("todo.sizes", {});

@@ -5,7 +5,7 @@
 body { font-family: var(--font-body); }
 h1 { margin: var(--space-2xs) 0 18px; font-size: 30px; line-height: 1.1; }
 
-/* Top nav: dashboard, list chips, sync */
+/* Top nav: home, importance lists, sync */
 .top {
   position: sticky; top: 0; z-index: var(--z-sticky-nav);
   display: flex; align-items: center; gap: var(--space-xs); padding: 10px 12px;
@@ -162,6 +162,9 @@ dialog h2 { margin-bottom: var(--space-md); font-size: 24px; }
 [data-cat="Urgent"] { --cat-bg: #F28B82; --cat-ink: #3B0906; }
 [data-cat="Today"] { --cat-bg: #F4F1EA; --cat-ink: #1F1F24; }
 [data-cat="Matrix"] { --cat-bg: #B8C4D6; --cat-ink: #16202E; }
+[data-cat="High"] { --cat-bg: var(--color-high); --cat-ink: var(--color-paper); }
+[data-cat="Medium"] { --cat-bg: var(--color-medium); --cat-ink: var(--color-paper); }
+[data-cat="Low"] { --cat-bg: var(--color-low); --cat-ink: var(--color-paper); }
 [data-cat="Work"] { --cat-bg: #CFE0F8; --cat-ink: #14305A; }
 [data-cat="School"] { --cat-bg: #34343C; --cat-ink: #F5F5F7; --cat-edge: #55555F; --cat-title: #ECECF1; }
 [data-cat="Learning"] { --cat-bg: #DED3F5; --cat-ink: #35226A; }

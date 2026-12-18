@@ -11,8 +11,14 @@ function fromBase64(text) {
   return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 }
 
+// Non-extractable, so it can be stored without exposing the passphrase.
+export function passphraseKey(passphrase) {
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+}
+
+// passphrase is the typed text or a key from passphraseKey.
 async function deriveKey(passphrase, salt, iterations) {
-  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const material = typeof passphrase === "string" ? await passphraseKey(passphrase) : passphrase;
   return crypto.subtle.deriveKey(
     { name: "PBKDF2", hash: "SHA-256", salt, iterations },
     material,

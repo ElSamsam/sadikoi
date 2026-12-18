@@ -8,7 +8,9 @@ import { parseQuickAdd } from "./quickadd.js";
 const urgent = "Urgent";
 const todayList = "Today";
 const matrix = "Matrix";
-const smartLists = [urgent, todayList, matrix];
+// The nav's importance lists gather every task of one importance.
+const levels = { High: "high", Medium: "medium", Low: "low" };
+const smartLists = [urgent, todayList, matrix, ...Object.keys(levels)];
 const rank = { high: 0, medium: 1, low: 2 };
 // Tasks a tile previews at each size; Urgent is always wide, Today starts wide.
 const previewCount = { small: 0, wide: 3, large: 6 };
@@ -319,7 +321,8 @@ const important = (t) => t.priority === "high";
 // Today: planned for today, or open and due today or earlier. Matrix: its first quadrant.
 function tasksIn(name) {
   const today = isoDate(0);
-  const belongs = {
+  const level = levels[name];
+  const belongs = level ? (t) => t.priority === level : {
     [urgent]: (t) => t.urgent,
     [todayList]: (t) => t.day === today || (!t.done && t.due && t.due <= today),
     [matrix]: (t) => t.urgent && important(t),
@@ -351,7 +354,7 @@ function render() {
   const used = categoryNames().filter((name) => added.includes(name) || tasks.some((t) => t.category === name));
   const shown = [urgent, ...byTileOrder([todayList, matrix, ...used])];
   tiles.replaceChildren(...shown.map(tile));
-  chips.replaceChildren(...shown.map(chip));
+  chips.replaceChildren(...Object.keys(levels).map(chip));
   if (current === todayList) renderDay();
   else if (current === matrix) renderMatrix();
   else if (current) renderList();
@@ -445,7 +448,6 @@ function renderList() {
   for (const button of filters.children) button.setAttribute("aria-pressed", button.dataset.kind === kindFilter);
   listEmpty.hidden = inList.length > 0;
   taskList.replaceChildren(...inList.map((t) => taskRow(t)));
-  chips.querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
 // Today: what is planned, then yesterday's unfinished plans to keep, then tomorrow.
@@ -508,9 +510,10 @@ function taskRow(task, { keep = false } = {}) {
 
 route();
 
-setupBackup(() => tasks, (restored) => {
+setupBackup(() => tasks, (restored, restoredCategories) => {
   tasks = restored;
   saveTasks(tasks);
+  if (restoredCategories) saveCategories(restoredCategories);
   render();
 });
 
