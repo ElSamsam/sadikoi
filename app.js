@@ -52,8 +52,8 @@ try {
 
 // Name of the open list, or null on the dashboard and Sync screens.
 let current = null;
-// Type shown in the Watch list: "" for all, or book, film, series.
-let kindFilter = "";
+// Filter in the open list: "" for all, a Watch type (book, film, series) or a list name.
+let filter = "";
 // Id of the task loaded into the form, or null when adding.
 let editingId = null;
 // Once the user picks a category, typing no longer changes it.
@@ -221,7 +221,7 @@ main.addEventListener("click", (event) => {
 
 filters.addEventListener("click", (event) => {
   if (!event.target.matches(".filter")) return;
-  kindFilter = event.target.dataset.kind;
+  filter = event.target.dataset.filter;
   renderList();
 });
 
@@ -299,7 +299,7 @@ categoryForm.addEventListener("submit", (event) => {
 function route() {
   const hash = decodeURIComponent(location.hash.slice(1));
   const list = hash.startsWith("list=") ? hash.slice(5) : null;
-  if (list !== current) kindFilter = "";
+  if (list !== current) filter = "";
   current = list;
   const screens = { [todayList]: "day", [matrix]: "matrix" };
   const screen = current ? screens[current] ?? "list" : hash === "sync" ? "sync" : "home";
@@ -439,15 +439,30 @@ function chip(name) {
 }
 
 function renderList() {
-  const isWatch = current === watch;
-  const inList = tasksIn(current).filter((t) => !isWatch || !kindFilter || t.kind === kindFilter);
+  const all = tasksIn(current);
+  // Watch filters by type; importance lists by the lists and Watch types their tasks have.
+  const options = current === watch ? Object.keys(kindNames)
+    : current in levels ? [...new Set([...all.map((t) => t.category), ...all.map((t) => t.kind).filter(Boolean)])]
+    : [];
+  if (!options.includes(filter)) filter = "";
+  const inList = all.filter((t) => !filter || t.category === filter || t.kind === filter);
   paint(listSection, current);
   listName.textContent = current;
   listCount.textContent = `${openCount(inList)} open`;
-  filters.hidden = !isWatch;
-  for (const button of filters.children) button.setAttribute("aria-pressed", button.dataset.kind === kindFilter);
+  filters.hidden = options.length < 2;
+  filters.replaceChildren(...["", ...options].map(filterButton));
   listEmpty.hidden = inList.length > 0;
   taskList.replaceChildren(...inList.map((t) => taskRow(t)));
+}
+
+function filterButton(value) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "filter";
+  button.dataset.filter = value;
+  button.textContent = value === "" ? "All" : kindNames[value] ?? value;
+  button.setAttribute("aria-pressed", value === filter);
+  return button;
 }
 
 // Today: what is planned, then yesterday's unfinished plans to keep, then tomorrow.
